@@ -90,15 +90,19 @@ fun ArtistDetailsScreen(
         if (rest == null) onlineFailed = true else onlineAlbums = rest
     }
 
+    var loadedArtist by remember { mutableStateOf<Any?>(null) }
     LaunchedEffect(artistId, refreshTrigger) {
         if (artistId == null) {
             isLoading = false
             return@LaunchedEffect
         }
-        isLoading = true
+        // A reload of the page already showing, after a download lands, swaps the rows in place
+        // rather than blanking the page and sending the list back to its top.
+        if (artistId != loadedArtist) isLoading = true
         errorMessage = null
         try {
             val content = viewModel.getArtistContent(artistId)
+            loadedArtist = artistId
             songs = content.songs
             albums = content.albums
             groupName = content.name

@@ -52,6 +52,7 @@ fun AlbumDetailsScreen(
 ) {
     var songs by remember { mutableStateOf<List<SongUiModel>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
+    var loadedAlbum by remember { mutableStateOf<Any?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val playbackState by viewModel.playbackState.collectAsState()
@@ -65,10 +66,14 @@ fun AlbumDetailsScreen(
             isLoading = false
             return@LaunchedEffect
         }
-        isLoading = true
+        // A reload of the page already showing, after a download lands, swaps the rows in place
+        // rather than blanking the page and sending the list back to its top.
+        val showing = album.id to album.sourceType
+        if (showing != loadedAlbum) isLoading = true
         errorMessage = null
         try {
             songs = viewModel.getAlbumSongsForDetails(album)
+            loadedAlbum = showing
         } catch (e: CancellationException) {
             // Not a failure: a newer read took this one's place (a download landed, say, and the
             // list is read again). Shown as one, it put "The coroutine scope left the
