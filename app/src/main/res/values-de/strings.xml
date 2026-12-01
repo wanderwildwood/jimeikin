@@ -833,4 +833,8 @@
     <string name="settings_dark">Dunkelmodus</string>
     <string name="page_arrow_previous">Vorherige Seite</string>
     <string name="page_arrow_next">Nächste Seite</string>
+    <string name="settings_on_phone_only">Nur auf dem Telefon</string>
+    <string name="settings_on_phone_only_note">Titel, Alben, Künstler und Playlists zeigen nur, was auf dem Telefon ist, und funktionieren so ohne Verbindung.</string>
+    <string name="library_on_phone_only_line">Nur auf dem Telefon. Tippen, um alles zu zeigen.</string>
+    <string name="library_on_phone_only_empty">Noch nichts auf dem Telefon. Halte einen Titel oder ein Album gedrückt und wähle „Herunterladen“.</string>
 </resources>

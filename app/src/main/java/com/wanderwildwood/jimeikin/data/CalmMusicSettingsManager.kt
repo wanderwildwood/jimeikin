@@ -233,6 +233,19 @@ class CalmMusicSettingsManager(context: Context) {
     }
 
     /** Album details looked up online for albums whose tags leave gaps (full edition); off to begin with. */
+    private val _onPhoneOnly = MutableStateFlow(prefs.getBoolean(KEY_ON_PHONE_ONLY, false))
+
+    /**
+     * Whether Songs, Albums, Artists and Playlists show only what is on the phone (KeptOnPhone),
+     * for a reader away from a server that cannot be reached. Off unless turned on.
+     */
+    val onPhoneOnly: StateFlow<Boolean> = _onPhoneOnly.asStateFlow()
+
+    fun setOnPhoneOnly(on: Boolean) {
+        prefs.edit { putBoolean(KEY_ON_PHONE_ONLY, on) }
+        _onPhoneOnly.value = on
+    }
+
     fun getAlbumDetailsLookupSync(): Boolean = prefs.getBoolean(KEY_ALBUM_DETAILS_LOOKUP, false)
 
     fun setAlbumDetailsLookup(enabled: Boolean) {
@@ -280,5 +293,6 @@ class CalmMusicSettingsManager(context: Context) {
         private const val KEY_PLAYING_ON_LOCK_SCREEN = "playing_on_lock_screen"
         private const val KEY_ALBUM_DETAILS_LOOKUP = "album_details_lookup"
         private const val KEY_SKIP_BUTTONS = "skip_buttons"
+        private const val KEY_ON_PHONE_ONLY = "on_phone_only"
     }
 }

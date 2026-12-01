@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -168,6 +169,18 @@ class CalmMusicViewModel(
 
     private val _libraryArtists = MutableStateFlow<List<ArtistUiModel>>(emptyList())
     val libraryArtists: StateFlow<List<ArtistUiModel>> = _libraryArtists
+
+    /**
+     * The library as "On phone only" shows it, built at each library read while that is on;
+     * null while it is off, and until the first read after it is turned on.
+     */
+    private val _keptShelves = MutableStateFlow<Shelves?>(null)
+    val keptShelves: StateFlow<Shelves?> = _keptShelves
+
+    /** Whether the library pages show only what is on the phone; see [KeptOnPhone]. */
+    val onPhoneOnly: StateFlow<Boolean> get() = app.settingsManager.onPhoneOnly
+
+    fun setOnPhoneOnly(on: Boolean) = app.settingsManager.setOnPhoneOnly(on)
 
     private val _libraryPlaylists = MutableStateFlow<List<PlaylistUiModel>>(emptyList())
 
@@ -329,6 +342,8 @@ class CalmMusicViewModel(
      * downloaded, and showed them as streams, with a Download button to fetch them again.
      */
     suspend fun getAlbumSongsForDetails(album: AlbumUiModel): List<SongUiModel> {
+        // On phone only: the album's songs that are here, and nothing asked of a server or YouTube.
+        if (onPhoneOnly.value) return KeptOnPhone.songs(getAlbumSongs(album.id), landedDownloads.value)
         val songs = albumSongsForDetails(album)
         if (songs.none { it.sourceType == "ONLINE_SEARCH" }) return songs
         return app.online.inAlbumOrder(app.online.withCopies(songs, downloadedOnlineSongs()))
@@ -702,7 +717,12 @@ class CalmMusicViewModel(
     }
 
     suspend fun getArtistContent(artistId: String): ArtistContent {
-        if (artistId.startsWith(SERVER_ARTIST_PREFIX)) return serverArtistContent(artistId.removePrefix(SERVER_ARTIST_PREFIX))
+        val keptOnly = onPhoneOnly.value
+        if (artistId.startsWith(SERVER_ARTIST_PREFIX)) {
+            // A page asked of the server; On phone only asks it nothing.
+            if (keptOnly) return ArtistContent(emptyList(), emptyList())
+            return serverArtistContent(artistId.removePrefix(SERVER_ARTIST_PREFIX))
+        }
         return withContext(Dispatchers.IO) {
             // The same fold the Artists tab groups by, so the page holds every row the tab
             // put under this one name - Bjork's server songs beside Björk's on the card.
@@ -731,7 +751,7 @@ class CalmMusicViewModel(
                         filedAlbumIds.flatMap { id -> songDao.getSongsByAlbumId(id) })
                         .distinctBy { it.id },
                 ),
-            )
+            ).let { all -> if (keptOnly) all.filter { KeptOnPhone.isKept(it.sourceType) } else all }
 
             // An album filed under someone else still belongs here if one of these songs is on
             // it - a guest on a record no tag named the artist of. The Artists tab counts it.
@@ -741,6 +761,8 @@ class CalmMusicViewModel(
                     if (songAlbumIds.isEmpty()) emptyList()
                     else albumDao.getAllAlbums().filter { it.id in songAlbumIds }
                 ).distinctBy { it.id }
+                // On phone only, an album here is one with a song of theirs on the phone.
+                .let { all -> if (keptOnly) all.filter { it.id in songAlbumIds } else all }
 
             val songs = songEntities.map { entity ->
                 SongUiModel(
@@ -800,7 +822,7 @@ class CalmMusicViewModel(
      * not be reached. Kept for [ONLINE_ALBUMS_KEEP_MS] so opening the page again does not ask again.
      */
     suspend fun getOnlineAlbumsFor(name: String, local: List<AlbumUiModel>): List<AlbumUiModel>? {
-        if (!app.online.available || !app.online.completeAlbums.value || name.isBlank()) return emptyList()
+        if (!app.online.available || !app.online.completeAlbums.value || name.isBlank() || onPhoneOnly.value) return emptyList()
         val key = ArtistNames.key(name)
         val now = System.currentTimeMillis()
         val cached = synchronized(onlineAlbumsCache) { onlineAlbumsCache[key] }
@@ -2456,60 +2478,95 @@ class CalmMusicViewModel(
                     }.count()
                 }
 
-            val songModels = allSongs.map { entity ->
-                SongUiModel(
-                    id = entity.id,
-                    title = entity.title,
-                    artist = entity.artist,
-                    durationText = com.wanderwildwood.jimeikin.formatDurationMillis(entity.durationMillis),
-                    durationMillis = entity.durationMillis,
-                    trackNumber = entity.trackNumber,
-                    sourceType = entity.sourceType,
-                    audioUri = entity.audioUri,
-                    album = entity.album,
-                )
-            }
-
-            val albumIdToYear: Map<String, Int?> = allSongs
-                .mapNotNull { entity ->
-                    val albumId = entity.albumId ?: return@mapNotNull null
-                    albumId to entity.releaseYear
-                }
-                .groupBy(
-                    keySelector = { it.first },
-                    valueTransform = { it.second },
-                )
-                .mapValues { (_, years) ->
-                    years.filterNotNull().maxOrNull()
-                }
-
-            // An album whose songs have all gone is not an album any more. Nothing is
-            // deleted here; the row simply stops being offered until a scan finds it again.
-            // Worked out from the songs, not the album row: a server album kept on the
-            // phone is still a server album by its row, and plays offline all the same.
-            val songSourcesByAlbumId = allSongs
-                .filter { it.albumId != null }
-                .groupBy({ it.albumId!! }, { it.sourceType })
-
-            val mergedAlbums = mergeAlbums(
-                allAlbums.filter { albumIdToYear.containsKey(it.id) },
-                allArtistsWithCounts.map { it.name },
-                albumIdToYear,
-                songSourcesByAlbumId,
-            )
-
             // An artist whose every song is on a folder that cannot be read now goes with them.
-            val mergedArtists = mergeArtistsByName(allArtistsWithCounts, allSongs, allAlbums)
-                .let { artists -> if (FolderReach.unreadable.value.isEmpty()) artists else artists.filter { it.songCount > 0 } }
+            val shelves = shelvesOf(
+                allSongs, allAlbums, allArtistsWithCounts,
+                dropEmptyArtists = FolderReach.unreadable.value.isNotEmpty(),
+            )
             _albumRowIds.value = allAlbums.mapTo(HashSet()) { it.id }
 
+            // "On phone only": the same lists again from the songs on the phone, so every count
+            // and every album and artist row comes from what is shown. Only while it is on.
+            _keptShelves.value = if (app.settingsManager.onPhoneOnly.value) {
+                shelvesOf(
+                    allSongs.filter { KeptOnPhone.isKept(it.sourceType) }, allAlbums, allArtistsWithCounts,
+                    dropEmptyArtists = true,
+                )
+            } else {
+                null
+            }
+
             updateLibrary(
-                songs = songModels,
-                albums = mergedAlbums,
-                artists = mergedArtists,
+                songs = shelves.songs,
+                albums = shelves.albums,
+                artists = shelves.artists,
             )
         } catch (_: Exception) {
         }
+    }
+
+    /** What the Songs, Albums and Artists pages show; see [shelvesOf]. */
+    data class Shelves(
+        val songs: List<SongUiModel>,
+        val albums: List<AlbumUiModel>,
+        val artists: List<ArtistUiModel>,
+    )
+
+    /**
+     * The three library lists built from [songs]: the albums and artists are the ones those
+     * songs are on and by, counted from those songs alone.
+     */
+    private fun shelvesOf(
+        songs: List<SongEntity>,
+        allAlbums: List<AlbumEntity>,
+        allArtistsWithCounts: List<ArtistWithCounts>,
+        dropEmptyArtists: Boolean,
+    ): Shelves {
+        val songModels = songs.map { entity ->
+            SongUiModel(
+                id = entity.id,
+                title = entity.title,
+                artist = entity.artist,
+                durationText = com.wanderwildwood.jimeikin.formatDurationMillis(entity.durationMillis),
+                durationMillis = entity.durationMillis,
+                trackNumber = entity.trackNumber,
+                sourceType = entity.sourceType,
+                audioUri = entity.audioUri,
+                album = entity.album,
+            )
+        }
+
+        val albumIdToYear: Map<String, Int?> = songs
+            .mapNotNull { entity ->
+                val albumId = entity.albumId ?: return@mapNotNull null
+                albumId to entity.releaseYear
+            }
+            .groupBy(
+                keySelector = { it.first },
+                valueTransform = { it.second },
+            )
+            .mapValues { (_, years) ->
+                years.filterNotNull().maxOrNull()
+            }
+
+        // An album whose songs have all gone is not an album any more. Nothing is
+        // deleted here; the row simply stops being offered until a scan finds it again.
+        // Worked out from the songs, not the album row: a server album kept on the
+        // phone is still a server album by its row, and plays offline all the same.
+        val songSourcesByAlbumId = songs
+            .filter { it.albumId != null }
+            .groupBy({ it.albumId!! }, { it.sourceType })
+
+        val mergedAlbums = mergeAlbums(
+            allAlbums.filter { albumIdToYear.containsKey(it.id) },
+            allArtistsWithCounts.map { it.name },
+            albumIdToYear,
+            songSourcesByAlbumId,
+        )
+
+        val mergedArtists = mergeArtistsByName(allArtistsWithCounts, songs, allAlbums)
+            .let { artists -> if (dropEmptyArtists) artists.filter { it.songCount > 0 } else artists }
+        return Shelves(songModels, mergedAlbums, mergedArtists)
     }
 
     fun updateLibrary(
@@ -2585,6 +2642,18 @@ class CalmMusicViewModel(
     }
 
     init {
+        // "On phone only" turned on reads the library again, to build its lists; turned off,
+        // they are let go. Either way a page open on an album or an artist reads itself again.
+        viewModelScope.launch {
+            app.settingsManager.onPhoneOnly.drop(1).collect { on ->
+                if (on) {
+                    refreshLibraryFromDatabase()
+                } else {
+                    _keptShelves.value = null
+                    _libraryRefreshTrigger.value += 1
+                }
+            }
+        }
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 libraryRepository.ingestAppDownloadsIfMissing()
@@ -2646,6 +2715,14 @@ class CalmMusicViewModel(
             _albumRowIds.value = allAlbums.mapTo(HashSet()) { it.id }
 
             _libraryArtists.value = mergeArtistsByName(allArtistsWithCounts, allSongs, allAlbums)
+            if (app.settingsManager.onPhoneOnly.value) {
+                _keptShelves.value = withContext(Dispatchers.Default) {
+                    shelvesOf(
+                        allSongs.filter { KeptOnPhone.isKept(it.sourceType) }, allAlbums, allArtistsWithCounts,
+                        dropEmptyArtists = true,
+                    )
+                }
+            }
             _libraryPlaylists.value = allPlaylistsWithCounts.map { playlist ->
                 PlaylistUiModel(
                     id = playlist.id,

@@ -47,6 +47,8 @@ fun PlaylistsScreen(
     onPullAtTop: (() -> Unit)? = null,
     /** Turns edit mode on: from the last row of the list, or a hold on a playlist (that one ticked). */
     onEditClick: () -> Unit = {},
+    /** Said in place of the list when it is empty because On phone only leaves nothing. */
+    emptyNote: String? = null,
 ) {
     val selectedState = remember { mutableStateMapOf<String, Boolean>() }
 
@@ -72,7 +74,7 @@ fun PlaylistsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     TextMMD(
-                        text = stringResource(R.string.player_playlists_empty),
+                        text = emptyNote ?: stringResource(R.string.player_playlists_empty),
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Bold,
                     )

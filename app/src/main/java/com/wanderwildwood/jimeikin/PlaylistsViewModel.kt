@@ -57,19 +57,23 @@ class PlaylistsViewModel(
         // While a folder cannot be read its songs are not shown in a playlist, and not counted.
         val unreadable = FolderReach.unreadable.value
         val folders = if (unreadable.isEmpty()) emptySet() else app.settingsManager.getLocalMusicFoldersSync()
+        // On phone only: a playlist counts the songs of it that are here, and goes while none are.
+        val keptOnly = app.settingsManager.onPhoneOnly.value
         return allPlaylistsWithCounts.map { playlist ->
             PlaylistUiModel(
                 id = playlist.id,
                 name = playlist.name,
                 description = playlist.description,
-                songCount = if (unreadable.isEmpty()) {
+                songCount = if (unreadable.isEmpty() && !keptOnly) {
                     playlist.songCount
                 } else {
-                    playlistDao.getSongsForPlaylist(playlist.id)
-                        .count { MusicFolderSongs.isOffered(it.id, it.sourceType == "LOCAL_FILE", folders, unreadable) }
+                    playlistDao.getSongsForPlaylist(playlist.id).count {
+                        MusicFolderSongs.isOffered(it.id, it.sourceType == "LOCAL_FILE", folders, unreadable) &&
+                            (!keptOnly || KeptOnPhone.isKept(it.sourceType))
+                    }
                 },
             )
-        }
+        }.let { all -> if (keptOnly) all.filter { (it.songCount ?: 0) > 0 } else all }
     }
 
     suspend fun refreshPlaylists(): List<PlaylistUiModel> {
@@ -105,8 +109,10 @@ class PlaylistsViewModel(
             // and is back in it when the folder reads again.
             val unreadable = FolderReach.unreadable.value
             val folders = app.settingsManager.getLocalMusicFoldersSync()
+            val keptOnly = app.settingsManager.onPhoneOnly.value
             val entities = playlistDao.getSongsForPlaylist(playlistId)
                 .filter { MusicFolderSongs.isOffered(it.id, it.sourceType == "LOCAL_FILE", folders, unreadable) }
+                .filter { !keptOnly || KeptOnPhone.isKept(it.sourceType) }
                 .map(names::song)
             entities.map { entity ->
                 SongUiModel(
@@ -127,8 +133,11 @@ class PlaylistsViewModel(
 
     suspend fun updatePlaylistOrder(playlistId: String, songs: List<SongUiModel>) {
         withContext(Dispatchers.IO) {
-            songs.forEachIndexed { index, song ->
-                playlistDao.updateTrackPosition(playlistId, song.id, index)
+            // The list shown can be shorter than the playlist (On phone only, a card out): the
+            // songs not shown keep their places and the moved ones share out the rest.
+            val full = playlistDao.getTracksForPlaylist(playlistId).map { it.songId }
+            KeptOnPhone.order(full, songs.map { it.id }).forEachIndexed { index, songId ->
+                playlistDao.updateTrackPosition(playlistId, songId, index)
             }
         }
     }

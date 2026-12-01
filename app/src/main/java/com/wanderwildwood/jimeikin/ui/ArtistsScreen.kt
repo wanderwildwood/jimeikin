@@ -60,6 +60,8 @@ fun ArtistsScreen(
     onFileUnderClick: ((ArtistUiModel) -> Unit)? = null,
     /** Reads the library again from where it comes from; a swipe down on the list's first page. */
     onPullAtTop: (() -> Unit)? = null,
+    /** Said in place of the list when it is empty because On phone only leaves nothing. */
+    emptyNote: String? = null,
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         when {
@@ -87,6 +89,15 @@ fun ArtistsScreen(
                     contentAlignment = Alignment.Center,
                 ) {
                     TextMMD(text = stringResource(R.string.library_sync_in_progress))
+                }
+            }
+
+            artists.isEmpty() && emptyNote != null -> {
+                Box(
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TextMMD(text = emptyNote)
                 }
             }
 

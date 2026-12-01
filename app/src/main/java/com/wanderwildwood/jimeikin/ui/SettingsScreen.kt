@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -402,6 +403,19 @@ fun SettingsScreen(
                 )
                 if (asked && !lockScreenControlsOn && restricted) RestrictedHint(Modifier.padding(horizontal = 16.dp))
             }
+        }
+
+        item {
+            // A filter on the library pages, for a reader away from a server that cannot be
+            // reached: written to the settings, which the library follows (KeptOnPhone).
+            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+            val onPhoneOnly by settings.onPhoneOnly.collectAsState()
+            SwitchRow(
+                label = stringResource(R.string.settings_on_phone_only),
+                checked = onPhoneOnly,
+                onCheckedChange = { settings.setOnPhoneOnly(it) },
+                note = stringResource(R.string.settings_on_phone_only_note),
+            )
         }
 
         item {

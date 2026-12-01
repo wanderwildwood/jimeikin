@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -452,6 +453,19 @@ fun CalmMusic(
 
     val libraryAlbums by viewModel.libraryAlbums.collectAsState()
     val libraryArtists by viewModel.libraryArtists.collectAsState()
+
+    // On phone only (KeptOnPhone): the Songs, Albums and Artists pages and search show the
+    // library as the view model built it from the songs on the phone. Everything else - a
+    // song's own album or artist page from Now playing, the queue - still knows the whole
+    // library. Until the first read after it is turned on, the pages say Loading.
+    val onPhoneOnly by viewModel.onPhoneOnly.collectAsState()
+    val keptShelves by viewModel.keptShelves.collectAsState()
+    val keptPending = onPhoneOnly && keptShelves == null
+    val shownSongs = if (onPhoneOnly) keptShelves?.songs.orEmpty() else librarySongs
+    val shownAlbums = if (onPhoneOnly) keptShelves?.albums.orEmpty() else libraryAlbums
+    val shownArtists = if (onPhoneOnly) keptShelves?.artists.orEmpty() else libraryArtists
+    val landedForShelves by viewModel.landedDownloads.collectAsState()
+    val onPhoneOnlyEmpty = if (onPhoneOnly) stringResource(R.string.library_on_phone_only_empty) else null
     val libraryPlaylistsState by playlistsViewModel.playlists.collectAsState()
     val isLoadingSongs by viewModel.isLoadingSongs.collectAsState()
     val isLoadingAlbums by viewModel.isLoadingAlbums.collectAsState()
@@ -556,7 +570,7 @@ fun CalmMusic(
     // Each hearted song as the library has it where it is there - a streamed song that has since
     // been downloaded plays from its file - and as it was kept when hearted where it is not.
     val unreadableFolders by FolderReach.unreadable.collectAsState()
-    val heartedSongs = remember(hearted, librarySongs, recordedOnlineCopies, names, unreadableFolders) {
+    val heartedSongs = remember(hearted, librarySongs, recordedOnlineCopies, names, unreadableFolders, onPhoneOnly, landedForShelves) {
         val byId = librarySongs.associateBy { it.id }
         // A song from a chosen folder that is not in the library now - its folder unreadable
         // (a card out) or let go - is not offered: it cannot play. Its heart is kept, and it is
@@ -570,6 +584,11 @@ fun CalmMusic(
                     names?.songTitle(song.id)?.let { song.copy(title = it) } ?: song
                 }
         }.distinctBy { it.id }
+            .let { songs -> if (onPhoneOnly) KeptOnPhone.songs(songs, landedForShelves) else songs }
+    }
+    // Playlists counted again for On phone only, turned either way.
+    LaunchedEffect(onPhoneOnly) {
+        libraryPlaylists = playlistsViewModel.refreshPlaylists()
     }
     // A page open on something just renamed shows its new name.
     LaunchedEffect(libraryAlbums) {
@@ -1887,6 +1906,7 @@ fun CalmMusic(
                 },
                 onPullAtTop = libraryPull,
                 onEditClick = { isPlaylistsEditMode = true },
+                emptyNote = onPhoneOnlyEmpty,
             )
         }
 
@@ -2332,6 +2352,22 @@ fun CalmMusic(
             snackbarHost = {},
         ) { paddingValues ->
             Column(Modifier.padding(paddingValues)) {
+            // While On phone only is on, the library pages say so, and a tap shows everything.
+            val onLibraryPage = currentDestination?.route?.let { route ->
+                route in setOf(Screen.Songs.route, Screen.Albums.route, Screen.Artists.route, Screen.Playlists.route, Screen.Search.route)
+            } == true
+            if (onPhoneOnly && onLibraryPage) {
+                TextMMD(
+                    text = stringResource(R.string.library_on_phone_only_line),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { viewModel.setOnPhoneOnly(false) }
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
             pullSaid?.let { said ->
                 TextMMD(
                     text = said,
@@ -2358,8 +2394,8 @@ fun CalmMusic(
 
                 composable(Screen.Artists.route) {
                     ArtistsScreen(
-                        artists = libraryArtists,
-                        isLoading = isLoadingSongs || isLoadingAlbums,
+                        artists = shownArtists,
+                        isLoading = isLoadingSongs || isLoadingAlbums || keptPending,
                         errorMessage = null,
                         isSyncInProgress = isLibrarySyncInProgress,
                         hasAnySongs = hasAnySongs,
@@ -2383,6 +2419,7 @@ fun CalmMusic(
                             navController.navigate(Screen.FileUnder.route) { launchSingleTop = true }
                         },
                         onPullAtTop = libraryPull,
+                        emptyNote = onPhoneOnlyEmpty,
                     )
                 }
                 composable(Screen.FileUnder.route) {
@@ -2435,18 +2472,18 @@ fun CalmMusic(
                 }
                 composable(Screen.Songs.route) {
                     SongsScreen(
-                        songs = librarySongs,
-                        isLoading = isLoadingSongs,
+                        songs = shownSongs,
+                        isLoading = isLoadingSongs || keptPending,
                         errorMessage = songsError,
                         currentSongId = currentSongId,
                         isSyncInProgress = isLibrarySyncInProgress,
                         onPlaySongClick = { song: SongUiModel ->
-                            val index = librarySongs.indexOfFirst { it.id == song.id }
+                            val index = shownSongs.indexOfFirst { it.id == song.id }
                             val startIndex = if (index >= 0) index else 0
-                            startPlaybackFromQueue(librarySongs, startIndex)
+                            startPlaybackFromQueue(shownSongs, startIndex)
                         },
                         onShuffleClick = {
-                            startShuffledPlaybackFromQueue(librarySongs)
+                            startShuffledPlaybackFromQueue(shownSongs)
                         },
                         onAddToPlaylistClick = onAddToPlaylist,
                 onPlayNextClick = onPlayNext,
@@ -2458,12 +2495,13 @@ fun CalmMusic(
                         onOpenLocalSettingsClick = chooseFolderForEmptyLibrary,
                         onOpenMusicServerClick = openMusicServer,
                         onPullAtTop = libraryPull,
+                        emptyNote = onPhoneOnlyEmpty,
                     )
                 }
                 composable(Screen.Albums.route) {
                     AlbumsScreen(
-                        albums = libraryAlbums,
-                        isLoading = isLoadingAlbums,
+                        albums = shownAlbums,
+                        isLoading = isLoadingAlbums || keptPending,
                         errorMessage = albumsError,
                         isSyncInProgress = isLibrarySyncInProgress,
                         hasAnySongs = hasAnySongs,
@@ -2477,11 +2515,12 @@ fun CalmMusic(
                             }
                         },
                         onPullAtTop = libraryPull,
+                        emptyNote = onPhoneOnlyEmpty,
                     )
                 }
                 composable(Screen.Search.route) {
                     val searchResults = remember(
-                        searchedQuery, librarySongs, libraryAlbums, libraryArtists,
+                        searchedQuery, shownSongs, shownAlbums, shownArtists,
                         searchSongs, searchAlbums, searchArtists, recordedOnlineCopies, linkResults,
                         searchSources, subsonicConfig,
                     ) {
@@ -2493,9 +2532,9 @@ fun CalmMusic(
                             )
                         } ?: buildSearchResults(
                             query = searchedQuery,
-                            librarySongs = librarySongs,
-                            libraryAlbums = libraryAlbums,
-                            libraryArtists = libraryArtists,
+                            librarySongs = shownSongs,
+                            libraryAlbums = shownAlbums,
+                            libraryArtists = shownArtists,
                             // A song already downloaded is its file here too, as on an album
                             // page: found only by the video it came from, it was offered to
                             // stream as though it were not on the phone.
