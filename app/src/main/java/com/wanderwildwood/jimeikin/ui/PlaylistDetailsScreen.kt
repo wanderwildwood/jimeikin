@@ -1,5 +1,6 @@
 package com.wanderwildwood.jimeikin.ui
 
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,11 +86,15 @@ fun PlaylistDetailsScreen(
         try {
             songs = playlistsViewModel.getPlaylistSongs(playlistId)
             loadedPlaylistId = playlistId
+        } catch (e: CancellationException) {
+            // Not a failure: a newer read took this one's place (a download landed, say, and the
+            // list is read again). Shown as one, it put "The coroutine scope left the
+            // composition" where the list was, and the list came back at its top.
+            throw e
         } catch (e: Exception) {
             errorMessage = e.message ?: loadFailedText
-        } finally {
-            isLoading = false
         }
+        isLoading = false
     }
 
     LaunchedEffect(isInEditMode) {

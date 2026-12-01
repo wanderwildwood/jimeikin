@@ -1,5 +1,6 @@
 package com.wanderwildwood.jimeikin.ui
 
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -68,11 +69,15 @@ fun AlbumDetailsScreen(
         errorMessage = null
         try {
             songs = viewModel.getAlbumSongsForDetails(album)
+        } catch (e: CancellationException) {
+            // Not a failure: a newer read took this one's place (a download landed, say, and the
+            // list is read again). Shown as one, it put "The coroutine scope left the
+            // composition" where the list was, and the list came back at its top.
+            throw e
         } catch (e: Exception) {
             errorMessage = e.message ?: loadFailedText
-        } finally {
-            isLoading = false
         }
+        isLoading = false
     }
 
     val discNumbers = remember(songs) {

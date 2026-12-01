@@ -1,5 +1,6 @@
 package com.wanderwildwood.jimeikin.ui
 
+import kotlinx.coroutines.CancellationException
 import androidx.compose.material3.MaterialTheme
 import com.wanderwildwood.jimeikin.data.ArtistNames
 
@@ -101,11 +102,15 @@ fun ArtistDetailsScreen(
             songs = content.songs
             albums = content.albums
             groupName = content.name
+        } catch (e: CancellationException) {
+            // Not a failure: a newer read took this one's place (a download landed, say, and the
+            // list is read again). Shown as one, it put "The coroutine scope left the
+            // composition" where the list was, and the list came back at its top.
+            throw e
         } catch (e: Exception) {
             errorMessage = e.message ?: loadFailedText
-        } finally {
-            isLoading = false
         }
+        isLoading = false
     }
 
     Box(
