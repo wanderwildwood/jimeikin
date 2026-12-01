@@ -14,8 +14,9 @@ import kotlinx.coroutines.withContext
  * result does: with a dotted rule under it.
  *
  * The stream url is stored on the row rather than resolved at play time, so the queue and
- * the playback coordinator treat a server song exactly like a file. Re-entering the password
- * rewrites them all on the next sync.
+ * the playback coordinator treat a server song exactly like a file. It is kept without the
+ * login: the salt and token go on as the song is opened ([MusicServerClient.signed]), so no
+ * row holds anything a password could be replayed from.
  */
 object SubsonicSync {
 
@@ -48,21 +49,9 @@ object SubsonicSync {
             is SubsonicResult.Success -> r.value
         }
 
-        val albumsById = library.albums.associateBy { it.id }
-        val songs = library.songs.map { song ->
-            songEntity(client, song, song.albumId?.let { albumsById[it] })
-        }
-
-        val albums = library.albums.map(::albumEntity)
-
-        // A server can disagree with itself the same way a folder of files can, so the
-        // spelling used most is the one shown.
-        val artists = library.albums
-            .map { it.artist }
-            .groupBy { artistId(it) }
-            .map { (id, spellings) ->
-                ArtistEntity(id, ArtistNames.lead(ArtistNames.preferred(spellings)), SOURCE_TYPE)
-            }
+        // Off the main thread whoever calls: a library of a thousand albums is tens of thousands
+        // of rows, and building them where the screen is drawn froze it for half a minute.
+        val (songs, albums, artists) = withContext(Dispatchers.Default) { entities(client, library) }
 
         withContext(Dispatchers.IO) {
             // A song already kept on the phone stays kept: its row points at a file now, and
@@ -91,6 +80,29 @@ object SubsonicSync {
         if (playlistDao != null) syncPlaylists(client, songDao, playlistDao)
 
         return SubsonicResult.Success(songs.size)
+    }
+
+    /** The rows a library read becomes: its songs, albums and artists. */
+    internal fun entities(
+        client: MusicServerClient,
+        library: SubsonicLibrary,
+    ): Triple<List<SongEntity>, List<AlbumEntity>, List<ArtistEntity>> {
+        val albumsById = library.albums.associateBy { it.id }
+        val songs = library.songs.map { song ->
+            songEntity(client, song, song.albumId?.let { albumsById[it] })
+        }
+
+        val albums = library.albums.map(::albumEntity)
+
+        // A server can disagree with itself the same way a folder of files can, so the
+        // spelling used most is the one shown.
+        val artists = library.albums
+            .map { it.artist }
+            .groupBy { artistId(it) }
+            .map { (id, spellings) ->
+                ArtistEntity(id, ArtistNames.lead(ArtistNames.preferred(spellings)), SOURCE_TYPE)
+            }
+        return Triple(songs, albums, artists)
     }
 
     private fun songEntity(client: MusicServerClient, song: SubsonicSong, album: SubsonicAlbum?) = SongEntity(
@@ -145,9 +157,11 @@ object SubsonicSync {
             }
         }
         val album = listing?.first
-        val rows = (listOf(song) + listing?.second.orEmpty())
-            .distinctBy { it.id }
-            .map { songEntity(client, it, album) }
+        val rows = withContext(Dispatchers.Default) {
+            (listOf(song) + listing?.second.orEmpty())
+                .distinctBy { it.id }
+                .map { songEntity(client, it, album) }
+        }
         val artistName = album?.artist ?: song.artist
         withContext(Dispatchers.IO) {
             songDao.insertIfAbsent(rows)

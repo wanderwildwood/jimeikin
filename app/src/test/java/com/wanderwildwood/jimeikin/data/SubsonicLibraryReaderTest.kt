@@ -26,7 +26,8 @@ class SubsonicLibraryReaderTest {
 
     /** A server that keeps a tag library of two albums, three songs. */
     private open inner class TagServer {
-        val calls = mutableListOf<String>()
+        // Safe to add to from several threads: one test reads on a pool.
+        val calls: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
         val songs = listOf(song("1", "First", "a1"), song("2", "First", "a1"), song("3", "Second", "a2"))
 
         open fun search3(params: Map<String, String>): SubsonicResult<JSONObject> {
@@ -70,6 +71,23 @@ class SubsonicLibraryReaderTest {
         val library = (SubsonicLibraryReader(server::call).read() as SubsonicResult.Success).value
         assertEquals(3, library.songs.size)
         assertEquals(2, server.calls.count { it == "getAlbum" })
+    }
+
+    @Test
+    fun readingAlbumByAlbumCountsEveryAlbumEvenAcrossThreads() = runBlocking(kotlinx.coroutines.Dispatchers.Default) {
+        val server = object : TagServer() {
+            override fun search3(params: Map<String, String>) =
+                ok { put("searchResult3", JSONObject()) }
+        }
+        val seen = java.util.concurrent.ConcurrentLinkedQueue<Int>()
+        SubsonicLibraryReader(server::call).read { progress ->
+            if (progress is SubsonicProgress.Albums) {
+                assertEquals(2, progress.total)
+                seen += progress.done
+            }
+        }
+        // Each album counted once, the last of them as the whole: "2/2", never stuck one short.
+        assertEquals(listOf(1, 2), seen.sorted())
     }
 
     @Test

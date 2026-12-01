@@ -190,14 +190,15 @@ class SubsonicLibraryReader(
         onProgress: suspend (SubsonicProgress) -> Unit,
     ): SubsonicResult<SubsonicLibrary> = coroutineScope {
         val gate = Semaphore(PARALLEL_CALLS)
-        var done = 0
+        // Counted safely whichever threads the calls finish on.
+        val done = java.util.concurrent.atomic.AtomicInteger()
         val results = albums.map { album ->
             async {
                 gate.withPermit {
                     val result = call("getAlbum", mapOf("id" to album.id)).map { body ->
                         songsIn(body.optJSONObject("album")?.optJSONArray("song"), album.id)
                     }
-                    onProgress(SubsonicProgress.Albums(++done, albums.size))
+                    onProgress(SubsonicProgress.Albums(done.incrementAndGet(), albums.size))
                     result
                 }
             }

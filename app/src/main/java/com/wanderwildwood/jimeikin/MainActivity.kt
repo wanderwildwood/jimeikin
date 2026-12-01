@@ -576,8 +576,9 @@ fun CalmMusic(
     val subsonicConfig by settingsManager.subsonicConfig.collectAsState()
     val subsonicSendsPassword by settingsManager.subsonicSendsPassword.collectAsState()
     val subsonicMaxBitrate by settingsManager.subsonicMaxBitrate.collectAsState()
-    var isServerBusy by remember { mutableStateOf(false) }
-    var serverStatus by remember { mutableStateOf<String?>(null) }
+    // Held by the view model, which also runs the read: see CalmMusicViewModel.launchServerWork.
+    var isServerBusy by viewModel.serverBusy
+    var serverStatus by viewModel.serverStatus
 
     val isLibrarySyncInProgress by remember {
         derivedStateOf { isRescanningLocal || isIngestingLocal }
@@ -860,8 +861,11 @@ fun CalmMusic(
     fun connectToMusicServer(entered: com.wanderwildwood.jimeikin.data.SubsonicConfig) {
         if (isServerBusy) return
         isServerBusy = true
-        serverStatus = context.getString(R.string.main_server_connecting)
-        libraryScope.launch {
+        serverStatus = appContext.getString(R.string.main_server_connecting)
+        // In the view model's scope, not the screen's, so leaving the screen never cuts a read
+        // off half-way; and with the application's context, not the activity's, which a read
+        // still going can outlive.
+        viewModel.launchServerWork<Unit> {
             // Jellyfin is sent the password once, here, and hands back a token to keep instead.
             // Connecting again with the password left empty uses the sign-in already kept.
             var login = entered
@@ -869,35 +873,35 @@ fun CalmMusic(
                 when (
                     val signedIn = com.wanderwildwood.jimeikin.data.JellyfinClient.signIn(
                         entered,
-                        context.resources,
+                        appContext.resources,
                         settingsManager.jellyfinDeviceId(),
                     )
                 ) {
                     is com.wanderwildwood.jimeikin.data.SubsonicResult.Failure -> {
                         serverStatus = signedIn.message
                         isServerBusy = false
-                        return@launch
+                        return@launchServerWork
                     }
                     is com.wanderwildwood.jimeikin.data.SubsonicResult.Success -> login = signedIn.value
                 }
             }
-            val client = settingsManager.clientFor(login, context.resources)
+            val client = settingsManager.clientFor(login, appContext.resources)
             if (client == null) {
-                serverStatus = context.getString(R.string.service_subsonic_login_refused)
+                serverStatus = appContext.getString(R.string.service_subsonic_login_refused)
                 isServerBusy = false
-                return@launch
+                return@launchServerWork
             }
             when (val ping = client.ping()) {
                 is com.wanderwildwood.jimeikin.data.SubsonicResult.Failure -> {
                     serverStatus = ping.message
                     isServerBusy = false
-                    return@launch
+                    return@launchServerWork
                 }
                 is com.wanderwildwood.jimeikin.data.SubsonicResult.Success -> Unit
             }
 
             settingsManager.setSubsonicConfig(login)
-            serverStatus = context.getString(R.string.main_server_reading_library)
+            serverStatus = appContext.getString(R.string.main_server_reading_library)
 
             val database = com.wanderwildwood.jimeikin.data.CalmMusicDatabase.getDatabase(app)
             val result = com.wanderwildwood.jimeikin.data.SubsonicSync.sync(
@@ -910,20 +914,20 @@ fun CalmMusic(
                 onProgress = { progress ->
                     serverStatus = when (progress) {
                         is com.wanderwildwood.jimeikin.data.SubsonicProgress.Songs ->
-                            context.getString(R.string.main_server_reading_songs, progress.done, progress.total)
+                            appContext.getString(R.string.main_server_reading_songs, progress.done, progress.total)
                         is com.wanderwildwood.jimeikin.data.SubsonicProgress.Albums ->
-                            context.getString(R.string.main_server_reading_album, progress.done, progress.total)
+                            appContext.getString(R.string.main_server_reading_album, progress.done, progress.total)
                         is com.wanderwildwood.jimeikin.data.SubsonicProgress.Folders ->
-                            context.getString(R.string.main_server_reading_folders, progress.done)
+                            appContext.getString(R.string.main_server_reading_folders, progress.done)
                     }
                 },
             )
             serverStatus = when (result) {
                 is com.wanderwildwood.jimeikin.data.SubsonicResult.Failure -> result.message
                 is com.wanderwildwood.jimeikin.data.SubsonicResult.Success -> {
-                    val read = context.resources.getQuantityString(R.plurals.main_server_songs_in_library, result.value, result.value)
+                    val read = appContext.resources.getQuantityString(R.plurals.main_server_songs_in_library, result.value, result.value)
                     // Said here, to the few it applies to, rather than on the screen for everyone.
-                    if (client.sendsPassword) context.getString(R.string.main_server_sends_password, read) else read
+                    if (client.sendsPassword) appContext.getString(R.string.main_server_sends_password, read) else read
                 }
             }
             viewModel.refreshLibraryFromDatabase()
@@ -952,25 +956,28 @@ fun CalmMusic(
             pullOver = false
             var failure: String? = null
             if (config != null) {
-                isServerBusy = true
                 pullSaid = context.getString(R.string.main_pull_checking_server)
-                val client = settingsManager.clientFor(config, context.resources)
-                val database = com.wanderwildwood.jimeikin.data.CalmMusicDatabase.getDatabase(app)
-                val result = if (client == null) {
-                    com.wanderwildwood.jimeikin.data.SubsonicResult.Failure(context.getString(R.string.service_jellyfin_signed_out))
-                } else com.wanderwildwood.jimeikin.data.SubsonicSync.sync(
-                    client = client,
-                    songDao = database.songDao(),
-                    albumDao = database.albumDao(),
-                    artistDao = database.artistDao(),
-                    playlistDao = database.playlistDao(),
-                    onProgress = {},
-                    database = database,
-                )
+                // The server part runs in the view model's scope (see connectToMusicServer): only
+                // the waiting for it ends with the screen, never the read itself.
+                val result = viewModel.launchServerWork {
+                    val client = settingsManager.clientFor(config, appContext.resources)
+                    val database = com.wanderwildwood.jimeikin.data.CalmMusicDatabase.getDatabase(app)
+                    val result = if (client == null) {
+                        com.wanderwildwood.jimeikin.data.SubsonicResult.Failure(appContext.getString(R.string.service_jellyfin_signed_out))
+                    } else com.wanderwildwood.jimeikin.data.SubsonicSync.sync(
+                        client = client,
+                        songDao = database.songDao(),
+                        albumDao = database.albumDao(),
+                        artistDao = database.artistDao(),
+                        playlistDao = database.playlistDao(),
+                        onProgress = {},
+                        database = database,
+                    )
+                    viewModel.refreshLibraryFromDatabase()
+                    playlistsViewModel.refreshPlaylists()
+                    result
+                }.await()
                 if (result is com.wanderwildwood.jimeikin.data.SubsonicResult.Failure) failure = result.message
-                viewModel.refreshLibraryFromDatabase()
-                playlistsViewModel.refreshPlaylists()
-                isServerBusy = false
             }
             if (folders.isNotEmpty()) {
                 pullSaid = context.getString(R.string.main_pull_reading_folders)

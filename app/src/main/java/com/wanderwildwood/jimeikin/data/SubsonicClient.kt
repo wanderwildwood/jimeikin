@@ -8,8 +8,6 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
-import java.security.MessageDigest
-import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 
 /**
@@ -93,12 +91,12 @@ class SubsonicClient(
      */
     override fun streamUrl(songId: String, suffix: String?): String {
         val playable = suffix != null && suffix.lowercase() in PLAYABLE_SUFFIXES
-        return ServerLogin.strip(
-            url(
-                "stream",
-                if (playable) mapOf("id" to songId, "format" to "raw")
-                else mapOf("id" to songId, "format" to "mp3"),
-            ),
+        // Built without the login rather than signed and stripped: this runs once for every
+        // song when the library is read, and the salt and token it would make are thrown away.
+        return address(
+            "stream",
+            if (playable) mapOf("id" to songId, "format" to "raw")
+            else mapOf("id" to songId, "format" to "mp3"),
         )
     }
 
@@ -115,10 +113,10 @@ class SubsonicClient(
     private fun loginQuery(): String {
         val fields = linkedMapOf("u" to config.user)
         if (sendsPassword) {
-            fields["p"] = "enc:" + config.password.toByteArray().joinToString("") { "%02x".format(it) }
+            fields["p"] = SubsonicToken.encodedPassword(config.password)
         } else {
-            val salt = newSalt()
-            fields["t"] = md5(config.password + salt)
+            val salt = SubsonicToken.newSalt()
+            fields["t"] = SubsonicToken.token(config.password, salt)
             fields["s"] = salt
         }
         fields["v"] = apiVersion
@@ -283,17 +281,17 @@ class SubsonicClient(
     }
 
     private fun url(method: String, params: Map<String, String> = emptyMap()): String {
-        val salt = newSalt()
         val builder = Uri.parse(config.normalisedBaseUrl).buildUpon()
             .appendPath("rest")
             .appendPath(method)
             .appendQueryParameter("u", config.user)
         val version = apiVersion
         if (sendsPassword) {
-            builder.appendQueryParameter("p", "enc:" + config.password.toByteArray().joinToString("") { "%02x".format(it) })
+            builder.appendQueryParameter("p", SubsonicToken.encodedPassword(config.password))
         } else {
+            val salt = SubsonicToken.newSalt()
             builder
-                .appendQueryParameter("t", md5(config.password + salt))
+                .appendQueryParameter("t", SubsonicToken.token(config.password, salt))
                 .appendQueryParameter("s", salt)
         }
         builder
@@ -304,16 +302,20 @@ class SubsonicClient(
         return builder.build().toString()
     }
 
-    private fun newSalt(): String {
-        val bytes = ByteArray(8)
-        SecureRandom().nextBytes(bytes)
-        return bytes.joinToString("") { "%02x".format(it) }
+    /**
+     * [url] without the login: the same address, field for field, that [ServerLogin.strip]
+     * leaves of it, with nothing secret made only to be taken off again.
+     */
+    private fun address(method: String, params: Map<String, String>): String {
+        val builder = Uri.parse(config.normalisedBaseUrl).buildUpon()
+            .appendPath("rest")
+            .appendPath(method)
+            .appendQueryParameter("v", apiVersion)
+            .appendQueryParameter("c", CLIENT_NAME)
+            .appendQueryParameter("f", "json")
+        params.forEach { (k, v) -> builder.appendQueryParameter(k, v) }
+        return builder.build().toString()
     }
-
-    private fun md5(value: String): String =
-        MessageDigest.getInstance("MD5")
-            .digest(value.toByteArray())
-            .joinToString("") { "%02x".format(it) }
 
     private companion object {
         const val API_VERSION = "1.16.1"

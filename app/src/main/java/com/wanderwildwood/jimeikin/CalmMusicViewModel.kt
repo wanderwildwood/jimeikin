@@ -57,7 +57,12 @@ import com.wanderwildwood.jimeikin.data.SubsonicResult
 import com.wanderwildwood.jimeikin.data.SubsonicSong
 import com.wanderwildwood.jimeikin.data.serverClient
 import com.wanderwildwood.jimeikin.data.SubsonicSync
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -67,6 +72,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
@@ -2378,7 +2385,48 @@ class CalmMusicViewModel(
         }
     }
 
+    /**
+     * The library read again from the database and handed to the screens.
+     *
+     * Worked out off the main thread whoever calls: a server library is tens of thousands of
+     * rows to fold, count and format, and doing that where the screen is drawn held it still
+     * at the end of every library read. One at a time, so a read started later never lands
+     * before one started earlier and puts an older library back on the screen.
+     */
     suspend fun refreshLibraryFromDatabase() {
+        refreshLock.withLock {
+            withContext(Dispatchers.Default) { readLibraryFromDatabase() }
+        }
+    }
+
+    private val refreshLock = Mutex()
+
+    /**
+     * Whether a music server's library is being read, and the line under the server's settings
+     * that says how it is going. Kept here rather than on the screen, with the work itself
+     * ([launchServerWork]), so a screen made again part-way through finds the read still going
+     * and its line still current.
+     */
+    val serverBusy: MutableState<Boolean> = mutableStateOf(false)
+    val serverStatus: MutableState<String?> = mutableStateOf(null)
+
+    /**
+     * Talking to the music server, in this view model's scope rather than the screen's: leaving
+     * the screen used to be able to cut a library read off half-way. [serverBusy] is true until
+     * [work] is over, however it ends.
+     */
+    fun <T> launchServerWork(work: suspend CoroutineScope.() -> T): Deferred<T> {
+        serverBusy.value = true
+        return viewModelScope.async {
+            try {
+                work()
+            } finally {
+                serverBusy.value = false
+            }
+        }
+    }
+
+    private suspend fun readLibraryFromDatabase() {
         try {
             val (allSongs, allAlbums) = withContext(Dispatchers.IO) {
                 // Songs kept from the online catalogue stream from it, and an edition without
