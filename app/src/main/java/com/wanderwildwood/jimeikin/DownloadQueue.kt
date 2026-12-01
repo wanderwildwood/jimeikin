@@ -79,6 +79,19 @@ class DownloadQueue(private val app: CalmMusic) {
     @Volatile var songsInUse: () -> Set<String> = { emptySet() }
     @Volatile var isStreaming: () -> Boolean = { false }
 
+    private val _landed = MutableStateFlow<Set<String>>(emptySet())
+
+    /**
+     * Server songs whose file has landed since the app opened, so each page can mark its row
+     * as it lands; see [DownloadMarks]. Not remembered across launches: the library says it then.
+     */
+    val landed: StateFlow<Set<String>> = _landed.asStateFlow()
+
+    /** A kept song was taken off the phone again. */
+    fun forgetLanded(songId: String) {
+        _landed.update { DownloadMarks.forgotten(it, songId) }
+    }
+
     // Moves whenever the worker stops, so the service looks again at whether to stay.
     private val _stopped = MutableStateFlow(0)
     val stopped: StateFlow<Int> = _stopped.asStateFlow()
@@ -325,6 +338,9 @@ class DownloadQueue(private val app: CalmMusic) {
             // The list says "Did not download" and no more: an exception's text is English,
             // and can be a raw HTTP code or a Java class name. The log keeps it.
             DownloadState.FAILED to null
+        }
+        if (item.kind == DownloadKind.SERVER && outcome.first == DownloadState.DOWNLOADED) {
+            _landed.update { DownloadMarks.landed(it, item.songId) }
         }
         set(item.id) { status ->
             if (status.state != DownloadState.DOWNLOADING) {

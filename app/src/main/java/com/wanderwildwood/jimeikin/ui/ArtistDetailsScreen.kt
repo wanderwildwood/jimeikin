@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wanderwildwood.jimeikin.CalmMusicViewModel
 import com.mudita.mmd.components.text.TextMMD
+import com.wanderwildwood.jimeikin.DownloadMarks
 import com.wanderwildwood.jimeikin.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,7 +52,10 @@ fun ArtistDetailsScreen(
     canKeepOnline: Boolean = false,
     onAddAllToPlaylistClick: (List<SongUiModel>) -> Unit = {},
 ) {
-    var songs by remember { mutableStateOf<List<SongUiModel>>(emptyList()) }
+    var loadedSongs by remember { mutableStateOf<List<SongUiModel>>(emptyList()) }
+    // Each song's mark comes as its own file lands, not when the library is read again behind it.
+    val landedDownloads by viewModel.landedDownloads.collectAsState()
+    val songs = remember(loadedSongs, landedDownloads) { DownloadMarks.marked(loadedSongs, landedDownloads) }
     var albums by remember { mutableStateOf<List<AlbumUiModel>>(emptyList()) }
     var isLoading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -103,7 +107,7 @@ fun ArtistDetailsScreen(
         try {
             val content = viewModel.getArtistContent(artistId)
             loadedArtist = artistId
-            songs = content.songs
+            loadedSongs = content.songs
             albums = content.albums
             groupName = content.name
         } catch (e: CancellationException) {

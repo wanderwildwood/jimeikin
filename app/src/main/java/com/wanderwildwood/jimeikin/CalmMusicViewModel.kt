@@ -183,6 +183,9 @@ class CalmMusicViewModel(
     private val _playbackState = MutableStateFlow(PlaybackState())
     val playbackState: StateFlow<PlaybackState> = _playbackState
 
+    /** Server songs whose file has landed this session; see [DownloadMarks]. */
+    val landedDownloads: StateFlow<Set<String>> get() = app.downloadQueue.landed
+
     fun onSongDownloaded(onlineSongId: String, controller: MediaController?) {
         viewModelScope.launch {
             delay(200)
@@ -1890,6 +1893,7 @@ class CalmMusicViewModel(
         when (song.sourceType) {
             "ONLINE_SEARCH_DOWNLOAD" -> return deleteLocalMediaSong(song)
             com.wanderwildwood.jimeikin.data.SubsonicDownloader.SOURCE_TYPE -> {
+                app.downloadQueue.forgetLanded(song.id)
                 withContext(Dispatchers.IO) {
                     rawSongDao.getSongById(song.id)?.let { com.wanderwildwood.jimeikin.data.SubsonicDownloader.unkeep(app, it) }
                 }
@@ -1939,6 +1943,7 @@ class CalmMusicViewModel(
                             app.online.forgetCopy(song.id)
                         }
                         com.wanderwildwood.jimeikin.data.SubsonicDownloader.SOURCE_TYPE -> {
+                            app.downloadQueue.forgetLanded(song.id)
                             rawSongDao.getSongById(song.id)?.let { com.wanderwildwood.jimeikin.data.SubsonicDownloader.unkeep(app, it) }
                         }
                     }
@@ -1999,6 +2004,7 @@ class CalmMusicViewModel(
     }
 
     suspend fun unkeepServerSong(song: SongUiModel): Boolean {
+        app.downloadQueue.forgetLanded(song.id)
         val done = withContext(Dispatchers.IO) {
             val row = rawSongDao.getSongById(song.id) ?: return@withContext false
             val restored = com.wanderwildwood.jimeikin.data.SubsonicDownloader.unkeep(app, row)

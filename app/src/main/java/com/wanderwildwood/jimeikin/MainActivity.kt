@@ -341,7 +341,14 @@ fun CalmMusic(
     var upgradesSeen by remember { mutableStateOf<Set<String>?>(null) }
 
 
-    LaunchedEffect(downloadStatuses) {
+    // Keyed on what has finished, not on the list: every percent a download moves changes the
+    // list, and that restarted this effect and cut the library read short each time, so a batch
+    // showed none of its songs as kept until it was over.
+    val finishedDownloadIds = remember(downloadStatuses) {
+        downloadStatuses.filter { it.state == DownloadState.DOWNLOADED }.map { it.id }.toSet()
+    }
+    val upgradesAreBusy = remember(downloadStatuses) { downloadQueue.upgradesBusy(downloadStatuses) }
+    LaunchedEffect(finishedDownloadIds, upgradesAreBusy) {
         val currentCompletedDownloads = downloadStatuses
             .filter { it.state == DownloadState.DOWNLOADED }
 

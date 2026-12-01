@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wanderwildwood.jimeikin.CalmMusicViewModel
 import com.wanderwildwood.jimeikin.PlaylistsViewModel
+import com.wanderwildwood.jimeikin.DownloadMarks
 import com.wanderwildwood.jimeikin.R
 import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.checkbox.CheckboxMMD
@@ -69,6 +70,10 @@ fun PlaylistDetailsScreen(
     val playbackState by playbackViewModel.playbackState.collectAsState()
     val currentSongId = playbackState.currentSongId
     val selectedState = remember { mutableStateMapOf<String, Boolean>() }
+
+    val landedDownloads by playbackViewModel.landedDownloads.collectAsState()
+    // Each song's mark comes as its own file lands, not when the library is read again behind it.
+    val shownSongs = remember(songs, landedDownloads) { DownloadMarks.marked(songs, landedDownloads) }
 
     val songsRefreshTrigger by playlistsViewModel.songsRefreshTrigger.collectAsState()
     val loadFailedText = stringResource(R.string.player_playlist_load_failed)
@@ -144,7 +149,7 @@ fun PlaylistDetailsScreen(
                 }
             }
 
-            songs.isEmpty() -> {
+            shownSongs.isEmpty() -> {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -178,9 +183,9 @@ fun PlaylistDetailsScreen(
                         bottom = 0.dp,
                     ),
                 ) {
-                    items(songs.size) { index ->
-                        val song = songs[index]
-                        val isLast = song == songs.lastOrNull()
+                    items(shownSongs.size) { index ->
+                        val song = shownSongs[index]
+                        val isLast = song == shownSongs.lastOrNull()
                         val isSelected = selectedState[song.id] == true
 
                         if (isInEditMode) {
@@ -196,7 +201,7 @@ fun PlaylistDetailsScreen(
                                     onSongSelectionChange(song.id, nowSelected)
                                 },
                                 canMoveUp = index > 0,
-                                canMoveDown = index < songs.lastIndex,
+                                canMoveDown = index < shownSongs.lastIndex,
                                 // Use local function
                                 onMoveUp = { moveSong(index, index - 1) },
                                 onMoveDown = { moveSong(index, index + 1) },
@@ -206,7 +211,7 @@ fun PlaylistDetailsScreen(
                             SongItem(
                                 song = song,
                                 isCurrentlyPlaying = song.id == currentSongId,
-                                onClick = { onPlaySongClick(song, songs) },
+                                onClick = { onPlaySongClick(song, shownSongs) },
                                 onAddToPlaylist = { onAddToPlaylistClick(song) },
                                 onPlayNext = { onPlayNextClick(song) },
                                 onAddToQueue = { onAddToQueueClick(song) },
@@ -223,9 +228,9 @@ fun PlaylistDetailsScreen(
         }
 
         TopBarActions {
-            if (!isLoading && errorMessage == null && songs.isNotEmpty() && !isInEditMode) {
+            if (!isLoading && errorMessage == null && shownSongs.isNotEmpty() && !isInEditMode) {
                 IconButton(
-                    onClick = { onShuffleClick(songs) },
+                    onClick = { onShuffleClick(shownSongs) },
                 ) {
                     Icon(
                         imageVector = Icons.Shuffle,
@@ -239,9 +244,9 @@ fun PlaylistDetailsScreen(
                 // A playlist is the thing a reader most wants on the phone before
                 // leaving the house. Shown only where something is still on a server
                 // or YouTube, so it never offers work with nothing behind it.
-                if (songs.hasSongsToKeep(canKeepOnline, LocalIsDownloaded.current)) {
+                if (shownSongs.hasSongsToKeep(canKeepOnline, LocalIsDownloaded.current)) {
                     IconButton(
-                        onClick = { onKeepAllClick(songs) },
+                        onClick = { onKeepAllClick(shownSongs) },
                     ) {
                         Icon(
                             imageVector = Icons.Download,

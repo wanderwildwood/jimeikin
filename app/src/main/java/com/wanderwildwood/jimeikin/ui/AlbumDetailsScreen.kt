@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.wanderwildwood.jimeikin.CalmMusicViewModel
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
 import com.mudita.mmd.components.text.TextMMD
+import com.wanderwildwood.jimeikin.DownloadMarks
 import com.wanderwildwood.jimeikin.R
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,7 +51,10 @@ fun AlbumDetailsScreen(
     onAddAllToPlaylistClick: (List<SongUiModel>) -> Unit = {},
     onRemoveAlbumClick: ((List<SongUiModel>) -> Unit)? = null,
 ) {
-    var songs by remember { mutableStateOf<List<SongUiModel>>(emptyList()) }
+    var loadedSongs by remember { mutableStateOf<List<SongUiModel>>(emptyList()) }
+    // Each song's mark comes as its own file lands, not when the library is read again behind it.
+    val landedDownloads by viewModel.landedDownloads.collectAsState()
+    val songs = remember(loadedSongs, landedDownloads) { DownloadMarks.marked(loadedSongs, landedDownloads) }
     var isLoading by remember { mutableStateOf(true) }
     var loadedAlbum by remember { mutableStateOf<Any?>(null) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -72,7 +76,7 @@ fun AlbumDetailsScreen(
         if (showing != loadedAlbum) isLoading = true
         errorMessage = null
         try {
-            songs = viewModel.getAlbumSongsForDetails(album)
+            loadedSongs = viewModel.getAlbumSongsForDetails(album)
             loadedAlbum = showing
         } catch (e: CancellationException) {
             // Not a failure: a newer read took this one's place (a download landed, say, and the
