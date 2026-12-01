@@ -161,6 +161,10 @@ class SubsonicClient(
         return SubsonicResult.Success(ids)
     }
 
+    /** Everything starred, in one call (Subsonic 1.8's getStarred2, by the ID3 tags). */
+    override suspend fun fetchStarred(): SubsonicResult<SubsonicStarred> =
+        request("getStarred2").map { SubsonicStarred.from(it) }
+
     /** The server's own list of internet radio stations (Navidrome's Radios). */
     suspend fun fetchRadioStations(): SubsonicResult<List<ServerStation>> =
         request("getInternetRadioStations").map { body ->
@@ -438,6 +442,39 @@ data class SubsonicLibrary(
     val albums: List<SubsonicAlbum>,
     val songs: List<SubsonicSong>,
 )
+
+/**
+ * What is starred on the server, by the server's own ids. A starred song's size comes with it
+ * where the server says, for the size guard in KeepFavorites.
+ */
+data class SubsonicStarred(
+    val songIds: List<String>,
+    val albumIds: List<String>,
+    val artistIds: List<String>,
+    val sizeBySongId: Map<String, Long> = emptyMap(),
+) {
+    companion object {
+        /** From a getStarred2 answer; anything missing is simply none. */
+        fun from(body: JSONObject): SubsonicStarred {
+            val starred = body.optJSONObject("starred2") ?: return SubsonicStarred(emptyList(), emptyList(), emptyList())
+            fun ids(key: String): List<String> {
+                val array = starred.optJSONArray(key) ?: return emptyList()
+                return (0 until array.length()).mapNotNull { i ->
+                    array.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }
+                }.distinct()
+            }
+            val sizes = HashMap<String, Long>()
+            starred.optJSONArray("song")?.let { array ->
+                for (i in 0 until array.length()) {
+                    val o = array.optJSONObject(i) ?: continue
+                    val id = o.optString("id").takeIf { it.isNotBlank() } ?: continue
+                    o.optLong("size", 0L).takeIf { it > 0 }?.let { sizes[id] = it }
+                }
+            }
+            return SubsonicStarred(ids("song"), ids("album"), ids("artist"), sizes)
+        }
+    }
+}
 
 /** A station on the server's radio list. */
 data class ServerStation(val id: String, val name: String, val streamUrl: String)

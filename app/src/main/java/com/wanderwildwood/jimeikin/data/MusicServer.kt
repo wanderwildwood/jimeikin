@@ -55,4 +55,10 @@ interface MusicServerClient {
 
     /** True when the password itself goes with each request, which the server page says. */
     val sendsPassword: Boolean
+
+    /**
+     * What is starred on the server, for "Keep server favorites on the phone" (KeepFavorites).
+     * Null from a kind of server this is not asked of.
+     */
+    suspend fun fetchStarred(): SubsonicResult<SubsonicStarred>? = null
 }

@@ -837,4 +837,15 @@
     <string name="settings_on_phone_only_note">Titel, Alben, Künstler und Playlists zeigen nur, was auf dem Telefon ist, und funktionieren so ohne Verbindung.</string>
     <string name="library_on_phone_only_line">Nur auf dem Telefon. Tippen, um alles zu zeigen.</string>
     <string name="library_on_phone_only_empty">Noch nichts auf dem Telefon. Halte einen Titel oder ein Album gedrückt und wähle „Herunterladen“.</string>
+    <string name="settings_keep_favorites">Server-Favoriten auf dem Telefon behalten</string>
+    <string name="settings_keep_favorites_note">Titel und Alben mit Stern werden nach jedem Einlesen der Bibliothek über WLAN heruntergeladen. Künstler mit Stern bleiben außen vor. Ein entfernter Stern löscht nichts.</string>
+    <string name="favorites_wait_for_wifi">Favoriten warten auf WLAN.</string>
+    <string name="favorites_not_read">Die Favoriten des Servers konnten nicht gelesen werden: %1$s</string>
+    <string name="favorites_all_kept">Alle Favoriten sind auf dem Telefon.</string>
+    <plurals name="favorites_keeping">
+        <item quantity="one">Favoriten: ein Titel wird heruntergeladen</item>
+        <item quantity="other">Favoriten: %1$d Titel werden heruntergeladen</item>
+    </plurals>
+    <string name="favorites_too_many">Favoriten nicht heruntergeladen: %1$d Titel sind mehr als %2$d auf einmal.</string>
+    <string name="favorites_no_room">Favoriten nicht heruntergeladen: Sie brauchen etwa %1$s, frei sind %2$s.</string>
 </resources>

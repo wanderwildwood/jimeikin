@@ -959,6 +959,12 @@ fun CalmMusic(
             viewModel.refreshLibraryFromDatabase()
             // The server's playlists came across too; without this they showed only after a restart.
             playlistsViewModel.refreshPlaylists()
+            // Keep server favorites on the phone, when it is on: after the read, as part of it.
+            if (result is com.wanderwildwood.jimeikin.data.SubsonicResult.Success) {
+                ServerFavorites.keep(app, client)?.let { said ->
+                    serverStatus = listOfNotNull(serverStatus, said).joinToString("\n")
+                }
+            }
             isServerBusy = false
         }
     }
@@ -981,11 +987,12 @@ fun CalmMusic(
         libraryScope.launch {
             pullOver = false
             var failure: String? = null
+            var favoritesSaid: String? = null
             if (config != null) {
                 pullSaid = context.getString(R.string.main_pull_checking_server)
                 // The server part runs in the view model's scope (see connectToMusicServer): only
                 // the waiting for it ends with the screen, never the read itself.
-                val result = viewModel.launchServerWork {
+                val read = viewModel.launchServerWork {
                     val client = settingsManager.clientFor(config, appContext.resources)
                     val database = com.wanderwildwood.jimeikin.data.CalmMusicDatabase.getDatabase(app)
                     val result = if (client == null) {
@@ -1001,8 +1008,16 @@ fun CalmMusic(
                     )
                     viewModel.refreshLibraryFromDatabase()
                     playlistsViewModel.refreshPlaylists()
-                    result
+                    // Keep server favorites on the phone, when it is on: after the read, as part of it.
+                    val favorites = if (client != null && result is com.wanderwildwood.jimeikin.data.SubsonicResult.Success) {
+                        ServerFavorites.keep(app, client)
+                    } else {
+                        null
+                    }
+                    result to favorites
                 }.await()
+                val result = read.first
+                favoritesSaid = read.second
                 if (result is com.wanderwildwood.jimeikin.data.SubsonicResult.Failure) failure = result.message
             }
             if (folders.isNotEmpty()) {
@@ -1012,7 +1027,8 @@ fun CalmMusic(
             }
             // The card's .m3u files are read by the walk too.
             if (folders.isNotEmpty()) playlistsViewModel.refreshPlaylists()
-            pullSaid = failure ?: context.getString(R.string.main_pull_up_to_date)
+            pullSaid = failure
+                ?: listOfNotNull(context.getString(R.string.main_pull_up_to_date), favoritesSaid).joinToString(" ")
             pullOver = true
         }
     }
@@ -2845,6 +2861,26 @@ fun CalmMusic(
                                     withDismissAction = false,
                                     duration = SnackbarDurationMMD.Short,
                                 )
+                            }
+                        },
+                        // Turned on: run once now from the library already read, in the view
+                        // model's scope like a library read, and say how it went.
+                        onKeepServerFavoritesOn = {
+                            val config = subsonicConfig
+                            if (config != null && !isServerBusy) {
+                                libraryScope.launch {
+                                    val said = viewModel.launchServerWork {
+                                        settingsManager.clientFor(config, appContext.resources)
+                                            ?.let { client -> ServerFavorites.keep(app, client) }
+                                    }.await()
+                                    if (said != null) {
+                                        snackbarHostState.showSnackbar(
+                                            message = said,
+                                            withDismissAction = false,
+                                            duration = SnackbarDurationMMD.Short,
+                                        )
+                                    }
+                                }
                             }
                         },
                     )

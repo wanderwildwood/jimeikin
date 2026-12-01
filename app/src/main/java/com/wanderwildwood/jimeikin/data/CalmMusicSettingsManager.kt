@@ -246,6 +246,19 @@ class CalmMusicSettingsManager(context: Context) {
         _onPhoneOnly.value = on
     }
 
+    private val _keepServerFavorites = MutableStateFlow(prefs.getBoolean(KEY_KEEP_SERVER_FAVORITES, false))
+
+    /**
+     * Whether what is starred on the music server is kept on the phone after each library read
+     * (KeepFavorites). Off unless turned on.
+     */
+    val keepServerFavorites: StateFlow<Boolean> = _keepServerFavorites.asStateFlow()
+
+    fun setKeepServerFavorites(on: Boolean) {
+        prefs.edit { putBoolean(KEY_KEEP_SERVER_FAVORITES, on) }
+        _keepServerFavorites.value = on
+    }
+
     fun getAlbumDetailsLookupSync(): Boolean = prefs.getBoolean(KEY_ALBUM_DETAILS_LOOKUP, false)
 
     fun setAlbumDetailsLookup(enabled: Boolean) {
@@ -294,5 +307,6 @@ class CalmMusicSettingsManager(context: Context) {
         private const val KEY_ALBUM_DETAILS_LOOKUP = "album_details_lookup"
         private const val KEY_SKIP_BUTTONS = "skip_buttons"
         private const val KEY_ON_PHONE_ONLY = "on_phone_only"
+        private const val KEY_KEEP_SERVER_FAVORITES = "keep_server_favorites"
     }
 }

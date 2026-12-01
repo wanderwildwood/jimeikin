@@ -96,6 +96,8 @@ fun SettingsScreen(
     onStationsImported: () -> Unit = {},
     /** Says how a backup or restore went at the foot, where it stays until the next press. */
     onNotice: (String) -> Unit,
+    /** "Keep server favorites on the phone" was just turned on: run it once now. */
+    onKeepServerFavoritesOn: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val onlineConnected = onlineAccountConnected()
@@ -446,6 +448,25 @@ fun SettingsScreen(
                         ?: stringResource(R.string.library_server_quality_original),
                     onClick = { onServerMaxBitrateChange(SERVER_QUALITY_STEPS[(index + 1) % SERVER_QUALITY_STEPS.size]) },
                     enabled = true,
+                )
+            }
+        }
+
+        // Only for a server that keeps stars the way Subsonic does; a switch already on stays,
+        // so it can be turned off.
+        item {
+            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+            val keepFavorites by settings.keepServerFavorites.collectAsState()
+            val config by settings.subsonicConfig.collectAsState()
+            if (keepFavorites || config?.kind == com.wanderwildwood.jimeikin.data.ServerKind.SUBSONIC) {
+                SwitchRow(
+                    label = stringResource(R.string.settings_keep_favorites),
+                    checked = keepFavorites,
+                    onCheckedChange = { on ->
+                        settings.setKeepServerFavorites(on)
+                        if (on) onKeepServerFavoritesOn()
+                    },
+                    note = stringResource(R.string.settings_keep_favorites_note),
                 )
             }
         }

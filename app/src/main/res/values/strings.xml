@@ -862,4 +862,20 @@
     <string name="library_on_phone_only_line">On phone only. Tap to show everything.</string>
     <!-- A library page with On phone only on and nothing on the phone -->
     <string name="library_on_phone_only_empty">Nothing on the phone yet. Hold a song or an album and choose Download.</string>
+    <!-- Settings, under the music server: a rule that downloads what is starred on the server after each library read -->
+    <string name="settings_keep_favorites">Keep server favorites on the phone</string>
+    <string name="settings_keep_favorites_note">Starred songs and albums download on Wi-Fi after each library read. Starred artists are left out. Removing a star deletes nothing.</string>
+    <!-- How the favorites rule went, said after a library read or when the switch is turned on -->
+    <string name="favorites_wait_for_wifi">Favorites wait for Wi-Fi.</string>
+    <!-- %1$s is the server's or the network's own error -->
+    <string name="favorites_not_read">Could not read the server\'s favorites: %1$s</string>
+    <string name="favorites_all_kept">Every favorite is on the phone.</string>
+    <plurals name="favorites_keeping">
+        <item quantity="one">Favorites: downloading one song</item>
+        <item quantity="other">Favorites: downloading %1$d songs</item>
+    </plurals>
+    <!-- %1$d is how many songs the favorites come to, %2$d the most kept at once -->
+    <string name="favorites_too_many">Favorites not downloaded: %1$d songs is more than %2$d at once.</string>
+    <!-- %1$s is about how much the favorites need, %2$s how much room the phone has, both like "1.2 GB" -->
+    <string name="favorites_no_room">Favorites not downloaded: they need about %1$s, and the phone has %2$s free.</string>
 </resources>
