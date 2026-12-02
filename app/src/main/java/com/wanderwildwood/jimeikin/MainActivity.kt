@@ -630,6 +630,9 @@ fun CalmMusic(
 
     fun performSearch() {
         if (searchQuery.isBlank()) return
+        // On phone only: the library's own matches show as you type, and nothing is asked of
+        // the internet, a link included.
+        if (onPhoneOnly) return
 
         // A link is not searched for: what it points at is read instead, and shown as one row.
         val asked = searchQuery.trim()
