@@ -74,14 +74,16 @@ object SubsonicDownloader {
         }
         var contentType: String? = null
         try {
+            // A song the player has just streamed whole is in its cache, under this same
+            // address: it is copied from there rather than fetched a second time.
+            val fromPlayer = copyFromPlayerCache(context, song.audioUri, partial)
             // The row already carries the url playback would use, which is the file
             // untouched where this phone can decode it and a transcode where it cannot.
             // Fetching that exact url is what makes the kept copy play the same way.
             // The login goes on here, as it is fetched, and only for the server set up now.
             val address = (context.applicationContext as? CalmMusic)?.settingsManager
                 ?.serverClient(context.resources)?.signed(song.audioUri) ?: song.audioUri
-            val request = Request.Builder().url(address).build()
-            http.newCall(request).execute().use { response ->
+            if (!fromPlayer) http.newCall(Request.Builder().url(address).build()).execute().use { response ->
                 if (!response.isSuccessful) {
                     return@withContext SubsonicResult.Failure(context.getString(R.string.service_subsonic_download_server_answered, response.code))
                 }
@@ -180,6 +182,58 @@ object SubsonicDownloader {
         val url = stream?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }
         stream?.delete()
         return url?.takeIf { it.isNotBlank() }?.let { row.copy(sourceType = SubsonicSync.SOURCE_TYPE, audioUri = it) }
+    }
+
+    /**
+     * Copies a song out of the player's cache into [into], only when the cache holds every byte
+     * of it: its length is known and nothing is missing. False otherwise, with nothing left
+     * behind, and the song is fetched as usual.
+     *
+     * The player keys a song by the address it opened, without the login (PlaybackService),
+     * so a song played at a lower streaming quality is under another address and is not taken
+     * from here: the copy kept is always what a download would have fetched.
+     */
+    @androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
+    private fun copyFromPlayerCache(context: Context, address: String?, into: File): Boolean {
+        if (address.isNullOrBlank()) return false
+        val cache = (context.applicationContext as? CalmMusic)?.mediaCache ?: return false
+        return try {
+            val length = androidx.media3.datasource.cache.ContentMetadata.getContentLength(cache.getContentMetadata(address))
+            if (length <= 0 || !cache.isCached(address, 0, length)) return false
+            // No way to the network beneath it: a part gone from the cache meanwhile is an
+            // error here, never a quiet fetch.
+            val source = androidx.media3.datasource.cache.CacheDataSource(cache, null)
+            var written = 0L
+            try {
+                source.open(
+                    androidx.media3.datasource.DataSpec.Builder()
+                        .setUri(android.net.Uri.parse(address))
+                        .setKey(address)
+                        .build(),
+                )
+                into.outputStream().use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = source.read(buffer, 0, buffer.size)
+                        if (read == androidx.media3.common.C.RESULT_END_OF_INPUT) break
+                        out.write(buffer, 0, read)
+                        written += read
+                    }
+                }
+            } finally {
+                source.close()
+            }
+            if (written == length) {
+                true
+            } else {
+                into.delete()
+                false
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("SubsonicDownloader", "could not copy from the player's cache", e)
+            into.delete()
+            false
+        }
     }
 
     private const val STREAM_SUFFIX = ".stream"

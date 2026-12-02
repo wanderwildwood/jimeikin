@@ -4,9 +4,9 @@ package com.wanderwildwood.jimeikin.data
  * The guards every "keep on the phone" rule shares (issue #13), worked out apart from the
  * network and the queue so they can be tested.
  *
- * Each rule says which library songs it wants ([KeepFavorites], [serverPlaylistSongs]); this
- * takes their union, leaves out what is already on
- * the phone or already waiting, and puts ONE cap and ONE free-space check on what is left. Over
+ * Each rule says which library songs it wants ([KeepFavorites], [serverPlaylistSongs], the song
+ * just played for [RecentKeep]); this takes their union, leaves out what is already on the
+ * phone or already waiting, and puts ONE cap and ONE free-space check on what is left. Over
  * either, nothing at all is queued: half of a set chosen by the queue's order is worse than
  * none and a line that says why.
  */

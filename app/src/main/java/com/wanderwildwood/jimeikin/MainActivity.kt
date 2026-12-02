@@ -1238,6 +1238,12 @@ fun CalmMusic(
             ?: song.album?.let { title -> libraryAlbums.find { it.title.equals(title, ignoreCase = true) }?.artist }
 
     fun keepAllOnPhone(songs: List<SongUiModel>, pageAlbum: AlbumUiModel?) {
+        // Asked for by hand, those "Keep recently played songs" already kept included: they are
+        // the reader's now, and that rule never takes them off the phone again.
+        RecentKeeping.release(
+            app,
+            songs.filter { it.sourceType == com.wanderwildwood.jimeikin.data.SubsonicDownloader.SOURCE_TYPE }.map { it.id },
+        )
         val fromOnline = if (app.online.available) {
             // Not one already downloaded: a listing from YouTube names its songs by video
             // even once they are here, and every one of them used to be fetched again.

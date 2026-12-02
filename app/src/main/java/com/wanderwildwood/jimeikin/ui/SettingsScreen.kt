@@ -490,6 +490,38 @@ fun SettingsScreen(
             }
         }
 
+        // Any server; a switch already on stays, so it can be turned off.
+        item {
+            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+            val keepRecent by settings.keepRecent.collectAsState()
+            val config by settings.subsonicConfig.collectAsState()
+            if (keepRecent || config != null) {
+                SwitchRow(
+                    label = stringResource(R.string.settings_keep_recent),
+                    checked = keepRecent,
+                    onCheckedChange = { on -> settings.setKeepRecent(on) },
+                    note = stringResource(R.string.settings_keep_recent_note),
+                )
+            }
+        }
+
+        // How many, only while it is on; a tap steps to the next number, like Streaming quality.
+        item {
+            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+            val keepRecent by settings.keepRecent.collectAsState()
+            val keepRecentCount by settings.keepRecentCount.collectAsState()
+            if (keepRecent) {
+                ValueRow(
+                    label = stringResource(R.string.settings_keep_recent_count),
+                    value = stringResource(R.string.settings_keep_recent_count_value, keepRecentCount),
+                    onClick = {
+                        settings.setKeepRecentCount(com.wanderwildwood.jimeikin.data.RecentKeep.nextCount(keepRecentCount))
+                    },
+                    enabled = true,
+                )
+            }
+        }
+
         item {
             ValueRow(
                 label = stringResource(R.string.settings_save_backup),

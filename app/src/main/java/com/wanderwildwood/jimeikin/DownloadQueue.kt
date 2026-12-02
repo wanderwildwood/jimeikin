@@ -159,7 +159,13 @@ class DownloadQueue(private val app: CalmMusic) {
         )
     }
 
-    fun enqueueServer(song: SongUiModel) {
+    /**
+     * [byRule]: asked for by a rule that keeps songs (ServerKeeping, RecentKeeping) rather than
+     * by the reader. One the reader asks for is theirs from then on, and "Keep recently played
+     * songs" will never take it off the phone again.
+     */
+    fun enqueueServer(song: SongUiModel, byRule: Boolean = false) {
+        if (!byRule) RecentKeeping.release(app, listOf(song.id))
         add(
             DownloadItem(
                 id = UUID.randomUUID().toString(),

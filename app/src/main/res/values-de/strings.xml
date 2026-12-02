@@ -858,4 +858,8 @@
     </plurals>
     <string name="keep_too_many">Titel zum Behalten nicht heruntergeladen: %1$d Titel sind mehr als %2$d auf einmal.</string>
     <string name="keep_no_room">Titel zum Behalten nicht heruntergeladen: Sie brauchen etwa %1$s, frei sind %2$s.</string>
+    <string name="settings_keep_recent">Zuletzt gespielte Titel behalten</string>
+    <string name="settings_keep_recent_note">Server-Titel, die über WLAN bis zum Ende gespielt wurden, bleiben auf dem Telefon. Über die Anzahl darunter hinaus werden die am längsten nicht gespielten davon gelöscht; sonst nichts, und Ausschalten löscht nichts.</string>
+    <string name="settings_keep_recent_count">Wie viele behalten</string>
+    <string name="settings_keep_recent_count_value">%1$d Titel</string>
 </resources>

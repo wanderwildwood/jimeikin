@@ -2819,6 +2819,11 @@ class CalmMusicViewModel(
                 if (!streaming) app.downloadQueue.nudge()
             }
         }
+        // "Keep recently played songs" took songs off the phone: their rows stream again, and
+        // the library on screen must stop naming the files.
+        viewModelScope.launch {
+            RecentKeeping.removed.drop(1).collect { refreshLibraryFromDatabase() }
+        }
         viewModelScope.launch {
             runCatching {
                 DownloadMove.sweep(app, inUse)

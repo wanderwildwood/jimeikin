@@ -72,6 +72,8 @@ object ServerKeeping {
             emptySet()
         }
         val fromFavorites = starred?.let { KeepFavorites.wanted(it, library) }.orEmpty()
+        // "Keep recently played songs" never takes a favorite off the phone.
+        if (starred != null) RecentKeeping.favoritesWanted(app, fromFavorites)
         val sizes = starred?.let { KeepFavorites.sizes(it) }.orEmpty()
         val freeBytes = freeBytes(app)
 
@@ -96,7 +98,7 @@ object ServerKeeping {
                         res.getString(if (favoritesOnly) R.string.favorites_all_kept else R.string.keep_all_kept)
                     } else {
                         val byId = library.associateBy { it.id }
-                        plan.songIds.mapNotNull { byId[it] }.forEach { row -> app.downloadQueue.enqueueServer(uiModelOf(row)) }
+                        plan.songIds.mapNotNull { byId[it] }.forEach { row -> app.downloadQueue.enqueueServer(uiModelOf(row), byRule = true) }
                         res.getQuantityString(
                             if (favoritesOnly) R.plurals.favorites_keeping else R.plurals.keep_keeping,
                             plan.songIds.size,

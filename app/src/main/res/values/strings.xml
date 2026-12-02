@@ -892,4 +892,11 @@
     <string name="keep_too_many">Songs to keep not downloaded: %1$d songs is more than %2$d at once.</string>
     <!-- %1$s is about how much the songs need, %2$s how much room the phone has, both like "1.2 GB" -->
     <string name="keep_no_room">Songs to keep not downloaded: they need about %1$s, and the phone has %2$s free.</string>
+    <!-- Settings, under the music server: a rule that keeps server songs once they have played, and deletes its own oldest past a number -->
+    <string name="settings_keep_recent">Keep recently played songs</string>
+    <string name="settings_keep_recent_note">Server songs played to the end on Wi-Fi stay on the phone. Past the number below, the least recently played of these are deleted; nothing else is, and turning this off deletes nothing.</string>
+    <!-- Under "Keep recently played songs": how many it keeps; a tap steps 25, 50, 100, 200 -->
+    <string name="settings_keep_recent_count">How many to keep</string>
+    <!-- %1$d is 25, 50, 100 or 200 -->
+    <string name="settings_keep_recent_count_value">%1$d songs</string>
 </resources>

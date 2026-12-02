@@ -272,6 +272,32 @@ class CalmMusicSettingsManager(context: Context) {
         _keepServerPlaylists.value = on
     }
 
+    private val _keepRecent = MutableStateFlow(prefs.getBoolean(KEY_KEEP_RECENT, false))
+
+    /**
+     * Whether server songs played to their end are kept on the phone, the oldest beyond
+     * [keepRecentCount] taken off again (RecentKeeping). Off unless turned on.
+     */
+    val keepRecent: StateFlow<Boolean> = _keepRecent.asStateFlow()
+
+    fun setKeepRecent(on: Boolean) {
+        prefs.edit { putBoolean(KEY_KEEP_RECENT, on) }
+        _keepRecent.value = on
+    }
+
+    private val _keepRecentCount = MutableStateFlow(
+        prefs.getInt(KEY_KEEP_RECENT_COUNT, RecentKeep.DEFAULT_COUNT).takeIf { it in RecentKeep.COUNTS } ?: RecentKeep.DEFAULT_COUNT,
+    )
+
+    /** How many recently played songs are kept; one of [RecentKeep.COUNTS]. */
+    val keepRecentCount: StateFlow<Int> = _keepRecentCount.asStateFlow()
+
+    fun setKeepRecentCount(count: Int) {
+        val chosen = count.takeIf { it in RecentKeep.COUNTS } ?: RecentKeep.DEFAULT_COUNT
+        prefs.edit { putInt(KEY_KEEP_RECENT_COUNT, chosen) }
+        _keepRecentCount.value = chosen
+    }
+
     fun getAlbumDetailsLookupSync(): Boolean = prefs.getBoolean(KEY_ALBUM_DETAILS_LOOKUP, false)
 
     fun setAlbumDetailsLookup(enabled: Boolean) {
@@ -322,5 +348,7 @@ class CalmMusicSettingsManager(context: Context) {
         private const val KEY_ON_PHONE_ONLY = "on_phone_only"
         private const val KEY_KEEP_SERVER_FAVORITES = "keep_server_favorites"
         private const val KEY_KEEP_SERVER_PLAYLISTS = "keep_server_playlists"
+        private const val KEY_KEEP_RECENT = "keep_recent"
+        private const val KEY_KEEP_RECENT_COUNT = "keep_recent_count"
     }
 }

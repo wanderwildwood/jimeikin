@@ -202,6 +202,10 @@ class PlaybackService : MediaSessionService() {
                 if (playbackState == Player.STATE_ENDED) {
                     holdThroughGap()
                     player.currentMediaItem?.mediaId?.let { (application as? CalmMusic)?.resumePlaces?.finished(it) }
+                    // Played to its end: "Keep recently played songs" may keep it.
+                    player.currentMediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.let { id ->
+                        (application as? CalmMusic)?.let { RecentKeeping.finished(it, id, mediaIdsIn(player)) }
+                    }
                 }
             }
 
@@ -215,6 +219,11 @@ class PlaybackService : MediaSessionService() {
                         reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)
                 ) {
                     places?.finished(before)
+                    // Played through to the next: "Keep recently played songs" may keep it.
+                    (application as? CalmMusic)?.let { RecentKeeping.finished(it, before, mediaIdsIn(player)) }
+                }
+                mediaItem?.mediaId?.takeIf { it.isNotEmpty() }?.let { id ->
+                    (application as? CalmMusic)?.let { RecentKeeping.started(it, id) }
                 }
                 places?.publish()
                 placeMediaId = mediaItem?.mediaId
@@ -635,6 +644,10 @@ private val QUEUE_SKIP_COMMANDS = intArrayOf(
     Player.COMMAND_SEEK_TO_PREVIOUS,
     Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
 )
+
+/** The songs in the player's own queue, by id. */
+private fun mediaIdsIn(player: Player): Set<String> =
+    (0 until player.mediaItemCount).mapNotNullTo(HashSet()) { player.getMediaItemAt(it).mediaId.takeIf { id -> id.isNotEmpty() } }
 
 /** Whether a set of queue entries is a live station: stations are queued on their own. */
 internal fun isLiveSet(items: List<MediaItem>): Boolean = items.any { isRadio(it.mediaId) }
