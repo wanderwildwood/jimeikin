@@ -32,7 +32,7 @@ class KeepFavoritesTest {
     private fun starred(songs: List<String> = emptyList(), albums: List<String> = emptyList(), artists: List<String> = emptyList()) =
         SubsonicStarred(songs, albums, artists)
 
-    private fun keep(plan: KeepFavorites.Plan) = plan as KeepFavorites.Plan.Keep
+    private fun keep(plan: KeepRules.Plan) = plan as KeepRules.Plan.Keep
 
     @Test
     fun `starred songs are queued`() {
@@ -81,18 +81,18 @@ class KeepFavoritesTest {
 
     @Test
     fun `too many songs queues nothing`() {
-        val library = (1..KeepFavorites.MAX_SONGS + 1).map { row("s$it", track = it) }
+        val library = (1..KeepRules.MAX_SONGS + 1).map { row("s$it", track = it) }
         val plan = KeepFavorites.plan(starred(albums = listOf("al-1")), library, emptySet(), plenty)
-        assertEquals(KeepFavorites.Plan.TooMany(KeepFavorites.MAX_SONGS + 1), plan)
+        assertEquals(KeepRules.Plan.TooMany(KeepRules.MAX_SONGS + 1), plan)
     }
 
     @Test
     fun `not enough room past the margin queues nothing`() {
         val library = listOf(row("s1", seconds = 300))
-        val song = 300 * KeepFavorites.ESTIMATED_BYTES_PER_SECOND
-        val free = KeepFavorites.SPACE_MARGIN_BYTES + song - 1
+        val song = 300 * KeepRules.ESTIMATED_BYTES_PER_SECOND
+        val free = KeepRules.SPACE_MARGIN_BYTES + song - 1
         val plan = KeepFavorites.plan(starred(songs = listOf("s1")), library, emptySet(), free)
-        assertEquals(KeepFavorites.Plan.NoRoom(song, free), plan)
+        assertEquals(KeepRules.Plan.NoRoom(song, free), plan)
         // Exactly enough is enough.
         keep(KeepFavorites.plan(starred(songs = listOf("s1")), library, emptySet(), free + 1))
     }

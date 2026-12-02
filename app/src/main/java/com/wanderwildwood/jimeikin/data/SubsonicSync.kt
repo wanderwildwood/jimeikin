@@ -216,7 +216,12 @@ object SubsonicSync {
             val onPhoneByKey = allSongs
                 .filter { it.sourceType != SOURCE_TYPE }
                 .associateBy { ArtistNames.songKey(it.artist, it.album, it.title) }
-            val serverRows = allSongs.filter { it.sourceType == SOURCE_TYPE }.associateBy { it.id }
+            // A server song already kept on the phone is still the server's song: its row only
+            // changed source. Left out, it fell off its playlist at the next read, which a rule
+            // that keeps whole playlists would have done to every song it kept.
+            val serverRows = allSongs
+                .filter { it.sourceType == SOURCE_TYPE || it.sourceType == SubsonicDownloader.SOURCE_TYPE }
+                .associateBy { it.id }
 
             val takenNames = playlistDao.getAllPlaylistsWithSongCount()
                 .filterNot { it.id.startsWith("SUBSONIC:PLAYLIST:") }

@@ -118,6 +118,10 @@ interface PlaylistDao {
     @Query("SELECT * FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position")
     suspend fun getTracksForPlaylist(playlistId: String): List<PlaylistTrackEntity>
 
+    /** Every song on a playlist the library reader brought over from the server. */
+    @Query("SELECT * FROM playlist_tracks WHERE playlistId LIKE 'SUBSONIC:PLAYLIST:%'")
+    suspend fun getServerPlaylistTracks(): List<PlaylistTrackEntity>
+
     /**
      * Every playlist made in the app, and its rows; those read from .m3u files or a music
      * server stay (the same split as [LibraryBackup.isOwn]).

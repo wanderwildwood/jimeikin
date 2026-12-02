@@ -878,4 +878,18 @@
     <string name="favorites_too_many">Favorites not downloaded: %1$d songs is more than %2$d at once.</string>
     <!-- %1$s is about how much the favorites need, %2$s how much room the phone has, both like "1.2 GB" -->
     <string name="favorites_no_room">Favorites not downloaded: they need about %1$s, and the phone has %2$s free.</string>
+    <!-- Settings, under the music server: a rule that downloads every song on the server's playlists after each library read -->
+    <string name="settings_keep_playlists">Keep server playlists on the phone</string>
+    <string name="settings_keep_playlists_note">Every song on the server\'s playlists downloads on Wi-Fi after each library read. Taking a song off a playlist deletes nothing.</string>
+    <!-- How the keeping went when more than the favorites rule is on, said after a library read or when a switch is turned on -->
+    <string name="keep_wait_for_wifi">Songs to keep wait for Wi-Fi.</string>
+    <string name="keep_all_kept">Every song to keep is on the phone.</string>
+    <plurals name="keep_keeping">
+        <item quantity="one">Downloading one song to keep</item>
+        <item quantity="other">Downloading %1$d songs to keep</item>
+    </plurals>
+    <!-- %1$d is how many songs the rules come to, %2$d the most kept at once -->
+    <string name="keep_too_many">Songs to keep not downloaded: %1$d songs is more than %2$d at once.</string>
+    <!-- %1$s is about how much the songs need, %2$s how much room the phone has, both like "1.2 GB" -->
+    <string name="keep_no_room">Songs to keep not downloaded: they need about %1$s, and the phone has %2$s free.</string>
 </resources>

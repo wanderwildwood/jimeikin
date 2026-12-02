@@ -96,8 +96,8 @@ fun SettingsScreen(
     onStationsImported: () -> Unit = {},
     /** Says how a backup or restore went at the foot, where it stays until the next press. */
     onNotice: (String) -> Unit,
-    /** "Keep server favorites on the phone" was just turned on: run it once now. */
-    onKeepServerFavoritesOn: () -> Unit = {},
+    /** A rule that keeps the server's songs on the phone was just turned on: run them once now. */
+    onKeepRuleOn: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val onlineConnected = onlineAccountConnected()
@@ -464,9 +464,28 @@ fun SettingsScreen(
                     checked = keepFavorites,
                     onCheckedChange = { on ->
                         settings.setKeepServerFavorites(on)
-                        if (on) onKeepServerFavoritesOn()
+                        if (on) onKeepRuleOn()
                     },
                     note = stringResource(R.string.settings_keep_favorites_note),
+                )
+            }
+        }
+
+        // Any server the library reader brings playlists over from; a switch already on stays,
+        // so it can be turned off after the server is forgotten.
+        item {
+            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+            val keepPlaylists by settings.keepServerPlaylists.collectAsState()
+            val config by settings.subsonicConfig.collectAsState()
+            if (keepPlaylists || config != null) {
+                SwitchRow(
+                    label = stringResource(R.string.settings_keep_playlists),
+                    checked = keepPlaylists,
+                    onCheckedChange = { on ->
+                        settings.setKeepServerPlaylists(on)
+                        if (on) onKeepRuleOn()
+                    },
+                    note = stringResource(R.string.settings_keep_playlists_note),
                 )
             }
         }

@@ -848,4 +848,14 @@
     </plurals>
     <string name="favorites_too_many">Favoriten nicht heruntergeladen: %1$d Titel sind mehr als %2$d auf einmal.</string>
     <string name="favorites_no_room">Favoriten nicht heruntergeladen: Sie brauchen etwa %1$s, frei sind %2$s.</string>
+    <string name="settings_keep_playlists">Server-Playlists auf dem Telefon behalten</string>
+    <string name="settings_keep_playlists_note">Jeder Titel auf den Playlists des Servers wird nach jedem Einlesen der Bibliothek über WLAN heruntergeladen. Ein Titel, der von einer Playlist genommen wird, wird nicht gelöscht.</string>
+    <string name="keep_wait_for_wifi">Titel zum Behalten warten auf WLAN.</string>
+    <string name="keep_all_kept">Alle Titel zum Behalten sind auf dem Telefon.</string>
+    <plurals name="keep_keeping">
+        <item quantity="one">Ein Titel zum Behalten wird heruntergeladen</item>
+        <item quantity="other">%1$d Titel zum Behalten werden heruntergeladen</item>
+    </plurals>
+    <string name="keep_too_many">Titel zum Behalten nicht heruntergeladen: %1$d Titel sind mehr als %2$d auf einmal.</string>
+    <string name="keep_no_room">Titel zum Behalten nicht heruntergeladen: Sie brauchen etwa %1$s, frei sind %2$s.</string>
 </resources>

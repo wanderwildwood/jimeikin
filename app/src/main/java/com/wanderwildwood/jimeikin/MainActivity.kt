@@ -962,9 +962,9 @@ fun CalmMusic(
             viewModel.refreshLibraryFromDatabase()
             // The server's playlists came across too; without this they showed only after a restart.
             playlistsViewModel.refreshPlaylists()
-            // Keep server favorites on the phone, when it is on: after the read, as part of it.
+            // Keep server favorites and playlists on the phone, when on: after the read, as part of it.
             if (result is com.wanderwildwood.jimeikin.data.SubsonicResult.Success) {
-                ServerFavorites.keep(app, client)?.let { said ->
+                ServerKeeping.keep(app, client)?.let { said ->
                     serverStatus = listOfNotNull(serverStatus, said).joinToString("\n")
                 }
             }
@@ -1011,9 +1011,9 @@ fun CalmMusic(
                     )
                     viewModel.refreshLibraryFromDatabase()
                     playlistsViewModel.refreshPlaylists()
-                    // Keep server favorites on the phone, when it is on: after the read, as part of it.
+                    // Keep server favorites and playlists on the phone, when on: after the read, as part of it.
                     val favorites = if (client != null && result is com.wanderwildwood.jimeikin.data.SubsonicResult.Success) {
-                        ServerFavorites.keep(app, client)
+                        ServerKeeping.keep(app, client)
                     } else {
                         null
                     }
@@ -2868,13 +2868,13 @@ fun CalmMusic(
                         },
                         // Turned on: run once now from the library already read, in the view
                         // model's scope like a library read, and say how it went.
-                        onKeepServerFavoritesOn = {
+                        onKeepRuleOn = {
                             val config = subsonicConfig
                             if (config != null && !isServerBusy) {
                                 libraryScope.launch {
                                     val said = viewModel.launchServerWork {
                                         settingsManager.clientFor(config, appContext.resources)
-                                            ?.let { client -> ServerFavorites.keep(app, client) }
+                                            ?.let { client -> ServerKeeping.keep(app, client) }
                                     }.await()
                                     if (said != null) {
                                         snackbarHostState.showSnackbar(
