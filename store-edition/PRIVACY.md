@@ -1,6 +1,6 @@
 # Music Box K — Privacy Policy
 
-Version 1.0.1. Last reviewed 18 November 2026.
+Version 1.0.2. Last reviewed 3 December 2026.
 
 ## The short version
 
@@ -18,7 +18,7 @@ On the phone, in the app's own private storage: the library index, playlists, th
 
 **A Jellyfin server's address, user name and sign-in.** If you add a Jellyfin server instead, the password is sent once, to the server's `/Users/AuthenticateByName`, and is not kept anywhere. The server hands back an access token, which is sealed with the same keystore key and kept in its place, with the address, the user name and the account's id. Every later request to the server carries that token, in a header or, in the address of each song so the player can open it, as a query parameter. The app also sends the server a name for itself, made up of "Music Box", the phone's model, the app's version and a random id made once on this phone, which is how Jellyfin lists the sign-in on its device page. Forgetting the server ends the sign-in on the server and deletes the token here. The developer runs no server and receives nothing.
 
-**Downloaded songs.** Songs you download from your music server are saved as ordinary music files in Music/Music Box K, on the memory card if there is one (on Android 9 and 10, in the app's own storage instead). They stay there if the app is uninstalled, and other apps on the phone can see them. Music files you put on the phone yourself are left alone.
+**Downloaded songs.** Songs you download from your music server are saved as ordinary music files in Music/Music Box K, on the memory card if there is one (on Android 9 and 10, in the app's own storage instead). They stay there if the app is uninstalled, and other apps on the phone can see them. Music files you put on the phone yourself are left alone. With "Keep server favorites on the phone" switched on, the app also asks your server which songs and albums you starred, and with "Keep server playlists on the phone" it takes every song on your server's playlists; it downloads those the same way, on Wi-Fi, after each library read, and deletes nothing. With "Keep recently played songs" on, a server song you play to the end on Wi-Fi is kept the same way (copied from what the player already holds when it has the whole song), and past the number you chose the least recently played of those are deleted again, never a song kept for any other reason. Each is off unless you turn it on.
 
 **Backups.** Nothing of the app goes into Android's backup or a phone-to-phone transfer (`allowBackup="false"`, and data-extraction rules that leave out everything). Its library, playlists and settings stay on the phone; to move playlists and kept stations to another phone, use **Save a backup** in Settings. The developer holds no backup of any of it.
 
@@ -59,7 +59,7 @@ Hosts contacted:
 - **Radio Browser** (`de1.api.radio-browser.info`, `de2.api.radio-browser.info`, `all.api.radio-browser.info`): only when a radio search finds nothing on radio.garden, or radio.garden cannot be reached. What you typed in the search is sent, with the app's name and version. Nothing is sent about what you play.
 - **A station you add by its address**: when you add it (it is played once, silently, to check it) and whenever you play it. Its audio comes from the broadcaster's own stream server.
 - **api.zippopotam.us**: when you type a US ZIP code or a Canadian postal code into the radio search, to turn it into a place. Only what you typed is sent.
-- **Your own music server**: whichever Navidrome or other Subsonic server, or Jellyfin server, you configure, at the address you type, and no other host. Each request carries your sign-in to it: a salted hash of the password for Subsonic (or the password itself for a server that asks for it, as above), the access token for Jellyfin. Jellyfin is sent the password once, when you connect.
+- **Your own music server**: whichever Navidrome or other Subsonic server, or Jellyfin server, you configure, at the address you type, and no other host. Each request carries your sign-in to it: a salted hash of the password for Subsonic (or the password itself for a server that asks for it, as above), the access token for Jellyfin. Jellyfin is sent the password once, when you connect. With a Navidrome or other Subsonic server, your favorite radio stations are kept the same as the server's own radio list: each station's name and stream address go to the server, and the server's stations come back. This happens when the Radio tab opens, after you keep or remove a station, and when you pull the station list down. Folders stay on the phone.
 
 On the phone: with Glance (`com.wanderwildwood.hitome`, the author's lock-screen app) installed, and Settings, "Show what is playing in Glance", turned on (it is off to begin with), the song playing is handed to Glance, and only to Glance, to show on the lock screen, where anyone holding the phone can read it.
 

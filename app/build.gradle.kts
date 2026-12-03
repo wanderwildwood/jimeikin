@@ -54,8 +54,8 @@ android {
         create("store") {
             dimension = "edition"
             applicationIdSuffix = ".k"
-            versionCode = 2
-            versionName = "1.0.1"
+            versionCode = 3
+            versionName = "1.0.2"
             buildConfigField("String", "DOWNLOAD_FOLDER", "\"Music Box K\"")
         }
     }
