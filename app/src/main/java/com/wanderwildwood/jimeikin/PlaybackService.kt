@@ -38,7 +38,6 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import androidx.media3.session.SessionResult
 import android.view.KeyEvent
 import com.wanderwildwood.jimeikin.data.ArtistNames
 import com.wanderwildwood.jimeikin.data.MusicServerClient
@@ -46,7 +45,6 @@ import com.wanderwildwood.jimeikin.data.ServerLogin
 import com.wanderwildwood.jimeikin.data.serverClient
 import com.wanderwildwood.jimeikin.glance.NowPlaying
 import com.wanderwildwood.jimeikin.playback.ButtonAction
-import com.wanderwildwood.jimeikin.playback.LauncherStop
 import com.wanderwildwood.jimeikin.playback.QueueSkips
 import com.wanderwildwood.jimeikin.playback.SkipButtonMode
 import com.wanderwildwood.jimeikin.playback.SkipButtons
@@ -417,28 +415,7 @@ class PlaybackService : MediaSessionService() {
                     session: MediaSession,
                     controllerInfo: MediaSession.ControllerInfo,
                     intent: Intent,
-                ): Boolean {
-                    noteStopKey(intent)
-                    return onSkipButton(sessionPlayer, intent)
-                }
-
-                // Mudita's Kalm launcher stops whatever plays as Home is pressed (LauncherStop).
-                override fun onPlayerCommandRequest(
-                    session: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                    playerCommand: Int,
-                ): Int {
-                    val refuse = LauncherStop.refuse(
-                        isStop = playerCommand == Player.COMMAND_STOP,
-                        controllerPackage = controller.packageName,
-                        playWhenReady = session.player.playWhenReady,
-                        nowMs = android.os.SystemClock.uptimeMillis(),
-                        lastStopKeyMs = lastStopKey,
-                    )
-                    if (!refuse) return SessionResult.RESULT_SUCCESS
-                    android.util.Log.i("PlaybackService", "Stop from ${controller.packageName} refused while playing")
-                    return SessionResult.RESULT_ERROR_NOT_SUPPORTED
-                }
+                ): Boolean = onSkipButton(sessionPlayer, intent)
             })
             .build()
         _activeSession.value = mediaSession
@@ -458,15 +435,6 @@ class PlaybackService : MediaSessionService() {
      */
     /** When the last skip key seen going down went down; see [SkipButtons.forKey]. */
     private var lastSkipKeyDown = Long.MIN_VALUE
-
-    /** When a Stop key last came in, so the Stop it turns into is never refused (LauncherStop). */
-    private var lastStopKey = Long.MIN_VALUE
-
-    @Suppress("DEPRECATION")
-    private fun noteStopKey(intent: Intent) {
-        val key = intent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT) ?: return
-        if (key.keyCode == KeyEvent.KEYCODE_MEDIA_STOP) lastStopKey = android.os.SystemClock.uptimeMillis()
-    }
 
     @Suppress("DEPRECATION")
     private fun onSkipButton(player: Player, intent: Intent): Boolean {
