@@ -1910,7 +1910,7 @@ fun CalmMusic(
                 isInEditMode = isPlaylistsEditMode,
                 onPlaylistClick = { playlist: PlaylistUiModel ->
                     selectedPlaylist = playlist
-                    navController.navigate("${Screen.PlaylistDetails.route}/${playlist.id}") {
+                    navController.navigate(playlistDetailsRoute(playlist.id)) {
                         launchSingleTop = true
                     }
                 },
@@ -2082,7 +2082,7 @@ fun CalmMusic(
                             if (navController.currentDestination.isPlaylistDetails()) {
                                 navController.popBackStack()
                             }
-                            navController.navigate("${Screen.PlaylistDetails.route}/$finalPlaylistId") {
+                            navController.navigate(playlistDetailsRoute(finalPlaylistId)) {
                                 launchSingleTop = true
                             }
                         } catch (_: Exception) {

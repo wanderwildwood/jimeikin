@@ -51,3 +51,16 @@ val navItems = listOf(
 fun NavDestination?.isPlaylistDetails(): Boolean =
     this?.route == Screen.PlaylistDetails.route ||
             this?.route?.startsWith(Screen.PlaylistDetails.route + "/") == true
+
+/**
+ * The route that opens one playlist. Its id goes in as one path segment, so it is encoded:
+ * a playlist read from an .m3u in a subfolder has an id like "M3U:Christmas Music/Christmas Music.m3u8",
+ * and the bare "/" made the route match nothing, which crashed the app on opening it (#18).
+ * Navigation decodes the argument again, so the screen still receives the id as it was.
+ */
+fun playlistDetailsRoute(playlistId: String): String =
+    Screen.PlaylistDetails.route + "/" + encodeRouteArg(playlistId)
+
+/** One route argument, percent-encoded as a single path segment (spaces as %20, never '+'). */
+internal fun encodeRouteArg(value: String): String =
+    java.net.URLEncoder.encode(value, "UTF-8").replace("+", "%20")
