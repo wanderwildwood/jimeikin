@@ -14,6 +14,7 @@ import org.schabi.newpipe.extractor.exceptions.ExtractionException
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import org.schabi.newpipe.extractor.localization.Localization
 import org.schabi.newpipe.extractor.services.youtube.YoutubeService
+import org.schabi.newpipe.extractor.stream.AudioTrackType
 
 /**
  * Resolves a playable audio URL for a YouTube video (by videoId) using
@@ -97,7 +98,8 @@ class YouTubeStreamResolver(private val client: OkHttpClient = OkHttpClient()) {
             val audioStreams = streamInfo.audioStreams
             if (audioStreams.isEmpty()) error("No audio streams found")
 
-            val withBitrate = audioStreams.filter { it.averageBitrate > 0 }
+            val narrowed = keepOriginalStreams(audioStreams)
+            val withBitrate = narrowed.filter { it.averageBitrate > 0 }
             if (withBitrate.isEmpty()) error("No audio streams with valid bitrate")
             val candidates = if (mp4Only) {
                 withBitrate.filter { it.format == MediaFormat.M4A }.ifEmpty { throw NoAacStream(videoId) }
@@ -118,6 +120,29 @@ class YouTubeStreamResolver(private val client: OkHttpClient = OkHttpClient()) {
 
             chosen.url ?: error("No URL for chosen audio stream")
         }
+
+    /**
+     * Keep only streams whose audio track is the original (non-dubbed) one.
+     *
+     * NewPipeExtractor tags YouTube streams with [AudioTrackType]:
+     * - ORIGINAL: the video's own audio
+     * - DUBBED: voices replaced in another language
+     * - DESCRIPTIVE: audio description for visually impaired
+     * - SECONDARY: alternate language or version
+     *
+     * A null type means the extractor could not determine the type
+     * (typically a single-track video), which we treat as original.
+     *
+     * If no stream has an ORIGINAL type (all are explicitly DUBBED/DESCRIPTIVE/SECONDARY),
+     * returns them all unchanged so the caller still picks the best bitrate.
+     */
+    fun keepOriginalStreams(streams: List<org.schabi.newpipe.extractor.stream.AudioStream>): List<org.schabi.newpipe.extractor.stream.AudioStream> {
+        val originals = streams.filter {
+            val type = it.audioTrackType
+            type == null || type == AudioTrackType.ORIGINAL
+        }
+        return if (originals.isNotEmpty()) originals else streams
+    }
 
         private class OkHttpDownloader(private val client: OkHttpClient) : Downloader() {
             private fun buildOkHttpRequest(request: Request): okhttp3.Request {
