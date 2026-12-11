@@ -36,6 +36,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaNotification
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import android.view.KeyEvent
@@ -415,7 +416,7 @@ class PlaybackService : MediaSessionService() {
                     session: MediaSession,
                     controllerInfo: MediaSession.ControllerInfo,
                     intent: Intent,
-                ): Boolean = onSkipButton(sessionPlayer, intent)
+                ): Boolean = isDismissalWhilePlaying(session.player, intent) || onSkipButton(sessionPlayer, intent)
             })
             .build()
         _activeSession.value = mediaSession
@@ -433,6 +434,19 @@ class PlaybackService : MediaSessionService() {
      * act. Anything else - play, pause, and the fast-forward and rewind a long press usually
      * sends - is left to Media3, which is what false says.
      */
+    /**
+     * The media notification's delete intent, arriving while the music plays. Media3 sends it as a
+     * Stop key from the app's own notification, so it stops the player. Nobody can swipe the
+     * notification away while it plays (it belongs to the foreground service), but a notification
+     * listener can cancel it, and Mudita's Kalm launcher does when Home is pressed, which ended
+     * the music (#12). While playing, the dismissal is taken and nothing is stopped; once paused,
+     * dismissing the notification still stops as before. A real Stop key carries no such extra.
+     */
+    @OptIn(UnstableApi::class)
+    private fun isDismissalWhilePlaying(player: Player, intent: Intent): Boolean =
+        player.playWhenReady &&
+            intent.getBooleanExtra(MediaNotification.NOTIFICATION_DISMISSED_EVENT_KEY, false)
+
     /** When the last skip key seen going down went down; see [SkipButtons.forKey]. */
     private var lastSkipKeyDown = Long.MIN_VALUE
 
