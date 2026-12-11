@@ -42,7 +42,7 @@ class YouTubeStreamResolverTest {
      * the DUBBED one (160 kbps), so the bitrate cap of 160 still selects the original.
      */
     @Test
-    fun dubbed160KbpsAndOriginal128KbpsYieldsOriginal() {
+    fun `dubbed 160 kbps and original 128 kbps yields original`() {
         val streams = listOf(
             audioStream(160, AudioTrackType.DUBBED),
             audioStream(128, AudioTrackType.ORIGINAL),
@@ -92,7 +92,7 @@ class YouTubeStreamResolverTest {
      * Additional: mixed ORIGINAL + null + DUBBED -> only ORIGINAL and null (both treated as original).
      */
     @Test
-    fun originalAndNullAndDubbedKeepsOriginalAndNull() {
+    fun `original and null and dubbed keeps original and null`() {
         val streams = listOf(
             audioStream(160, AudioTrackType.DUBBED),
             audioStream(128, AudioTrackType.ORIGINAL),
