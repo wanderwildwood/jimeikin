@@ -68,10 +68,41 @@ fun buildSearchResults(
     val q = query.trim()
     if (q.isEmpty()) return emptyList()
 
+    // Folding a name decomposes it and walks its characters, and a library repeats artist and
+    // album spellings across thousands of songs while the query is folded on every match.
+    // Each of those is folded once per search; titles are not kept, as nearly every one is
+    // different, so they would only fill the cache.
+    val keyCache = HashMap<String, String>()
+    fun keyOf(text: String) = keyCache.getOrPut(text) { ArtistNames.key(text) }
+    val artistKeyCache = HashMap<String, String>()
+    fun artistKeyOf(text: String) = artistKeyCache.getOrPut(text) { ArtistNames.artistKey(text) }
+    fun fold(text: String) = ArtistNames.key(text)
+
+    // A song is the same song under a different album - YouTube files a track under whatever
+    // release it found it on - so songs meet on who and what, not where.
+    fun songKeyOf(s: SongUiModel) = "song|" + artistKeyOf(s.artist) + "|" + fold(withoutVersion(s.title))
+    fun albumKeyOf(a: AlbumUiModel) = "album|" + artistKeyOf(a.artist.orEmpty()) + "|" + fold(withoutVersion(a.title))
+    fun artistResultKey(name: String) = "artist|" + artistKeyOf(name)
+
+    fun match(query: String, name: String, vararg others: String?): Int? {
+        val n = fold(name)
+        val k = keyOf(query)
+        return when {
+            k.isEmpty() -> if (name.contains(query, ignoreCase = true)) 2 else null
+            n == k -> 0
+            n.startsWith(k) -> 1
+            n.contains(k) -> 2
+            others.any { it != null && keyOf(it).contains(k) } -> 3
+            else -> null
+        }
+    }
+
+    fun looksExact(query: String, name: String) = isExactArtist(query, name, ::artistKeyOf, ::keyOf)
+
     fun lookedIn(origin: Origin?) = searchSourcesOf(origin).any { it in sources }
     val songsLookedIn = librarySongs.filter { lookedIn(originOf(it.sourceType)) }
-    val albumsWithSongs = songsLookedIn.mapNotNullTo(HashSet()) { s -> s.album?.let(ArtistNames::key) }
-    val artistsWithSongs = songsLookedIn.mapTo(HashSet()) { ArtistNames.artistKey(it.artist) }
+    val albumsWithSongs = songsLookedIn.mapNotNullTo(HashSet()) { s -> s.album?.let(::keyOf) }
+    val artistsWithSongs = songsLookedIn.mapTo(HashSet()) { artistKeyOf(it.artist) }
     val searchesOnline = SearchSource.ONLINE in sources
 
     class Candidate(
@@ -94,16 +125,16 @@ fun buildSearchResults(
 
     songsLookedIn.forEach { s ->
         add(
-            SearchResult.Song(s), songKey(s), placeOf(originOf(s.sourceType)),
+            SearchResult.Song(s), songKeyOf(s), placeOf(originOf(s.sourceType)),
             match(q, s.title, s.artist, s.album), KIND_SONG,
         )
     }
-    libraryAlbums.filter { lookedIn(it.origin) || ArtistNames.key(it.title) in albumsWithSongs }.forEach { a ->
-        add(SearchResult.Album(a), albumKey(a), placeOf(a.origin), match(q, a.title, a.artist), KIND_ALBUM)
+    libraryAlbums.filter { lookedIn(it.origin) || keyOf(it.title) in albumsWithSongs }.forEach { a ->
+        add(SearchResult.Album(a), albumKeyOf(a), placeOf(a.origin), match(q, a.title, a.artist), KIND_ALBUM)
     }
-    libraryArtists.filter { lookedIn(it.origin) || ArtistNames.artistKey(it.name) in artistsWithSongs }.forEach { a ->
+    libraryArtists.filter { lookedIn(it.origin) || artistKeyOf(it.name) in artistsWithSongs }.forEach { a ->
         val m = match(q, a.name)
-        add(SearchResult.LibraryArtist(a), artistKey(a.name), placeOf(a.origin), m, KIND_ARTIST, exactArtist = isExactArtist(q, a.name))
+        add(SearchResult.LibraryArtist(a), artistResultKey(a.name), placeOf(a.origin), m, KIND_ARTIST, exactArtist = looksExact(q, a.name))
     }
     // YouTube has already ranked its own results, and knows better than a name match which
     // of forty albums called Moondance is the one meant. Its order is kept, the three lists
@@ -112,18 +143,18 @@ fun buildSearchResults(
     // the artist searched for is the answer, wherever the rest of the list comes from.
     fun onlineTurn(index: Int, exact: Boolean) = if (exact) -1 else index
     onlineSongs.takeIf { searchesOnline }.orEmpty().forEachIndexed { i, s ->
-        add(SearchResult.Song(s), songKey(s), PLACE_ONLINE, onlineTurn(i, false), KIND_SONG)
+        add(SearchResult.Song(s), songKeyOf(s), PLACE_ONLINE, onlineTurn(i, false), KIND_SONG)
     }
     onlineAlbums.takeIf { searchesOnline }.orEmpty().forEachIndexed { i, a ->
-        add(SearchResult.Album(a), albumKey(a), PLACE_ONLINE, onlineTurn(i, false), KIND_ALBUM_ONLINE)
+        add(SearchResult.Album(a), albumKeyOf(a), PLACE_ONLINE, onlineTurn(i, false), KIND_ALBUM_ONLINE)
     }
     // An artist is offered only when the name is what was searched for. YouTube answers
     // "moondance" with whoever has a song of that name, and a row that says only "Sam Smith,
     // Artist" is not an answer to it.
     onlineArtists.takeIf { searchesOnline }.orEmpty().forEachIndexed { i, a ->
         match(q, a.name) ?: return@forEachIndexed
-        val exact = isExactArtist(q, a.name)
-        add(SearchResult.OnlineArtist(a), artistKey(a.name), PLACE_ONLINE, onlineTurn(i, exact), KIND_ARTIST_ONLINE, exactArtist = exact)
+        val exact = looksExact(q, a.name)
+        add(SearchResult.OnlineArtist(a), artistResultKey(a.name), PLACE_ONLINE, onlineTurn(i, exact), KIND_ARTIST_ONLINE, exactArtist = exact)
     }
 
     return candidates
@@ -156,37 +187,19 @@ private fun placeOf(origin: Origin?): Int = when (origin) {
  * Whether an artist is the one typed: the same name however it is spelled, and with or without
  * its "The" ("beatles" is The Beatles, "bjork" is Björk). Only a name that is not empty once
  * folded counts, so a query of punctuation leads with nobody.
+ *
+ * [artistKey] and [key] let a search fold each spelling once; the defaults are the plain
+ * functions, which is all a caller outside a search needs.
  */
-internal fun isExactArtist(query: String, name: String): Boolean {
-    val k = ArtistNames.artistKey(query)
-    return k.isNotEmpty() && (ArtistNames.artistKey(name) == k || ArtistNames.key(name) == ArtistNames.key(query))
+internal fun isExactArtist(
+    query: String,
+    name: String,
+    artistKey: (String) -> String = ArtistNames::artistKey,
+    key: (String) -> String = ArtistNames::key,
+): Boolean {
+    val k = artistKey(query)
+    return k.isNotEmpty() && (artistKey(name) == k || key(name) == key(query))
 }
-
-/**
- * How well a name answers the query: the name itself, exactly, then starting with it, then
- * containing it; then one of the other fields - an artist or an album - containing it.
- */
-private fun match(query: String, name: String, vararg others: String?): Int? {
-    val n = ArtistNames.key(name)
-    val k = ArtistNames.key(query)
-    return when {
-        k.isEmpty() -> if (name.contains(query, ignoreCase = true)) 2 else null
-        n == k -> 0
-        n.startsWith(k) -> 1
-        n.contains(k) -> 2
-        others.any { it != null && ArtistNames.key(it).contains(k) } -> 3
-        else -> null
-    }
-}
-
-// A song is the same song under a different album - YouTube files a track under whatever
-// release it found it on - so songs meet on who and what, not where.
-private fun songKey(s: SongUiModel) = "song|" + ArtistNames.artistKey(s.artist) + "|" + ArtistNames.key(withoutVersion(s.title))
-
-private fun albumKey(a: AlbumUiModel) =
-    "album|" + ArtistNames.artistKey(a.artist.orEmpty()) + "|" + ArtistNames.key(withoutVersion(a.title))
-
-private fun artistKey(name: String) = "artist|" + ArtistNames.artistKey(name)
 
 /**
  * "Moondance (2013 Remaster)" is Moondance. Only remasters are folded: a live take, a demo

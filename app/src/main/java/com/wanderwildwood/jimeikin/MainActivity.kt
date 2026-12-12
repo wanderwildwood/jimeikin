@@ -57,6 +57,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -2544,33 +2545,49 @@ fun CalmMusic(
                     )
                 }
                 composable(Screen.Search.route) {
-                    val searchResults = remember(
+                    // Reading the library's part goes through every song and folds every name,
+                    // which on a large server or card library is seconds of work. On the main
+                    // thread that held a frame long enough for Android to call the app
+                    // unresponsive, so it runs on a worker, and the last results stay until the
+                    // new ones are ready. A count rather than a flag: a replaced build finishes
+                    // after the one that replaced it has started.
+                    var buildingResults by remember { mutableIntStateOf(0) }
+                    val searchResults by produceState(
+                        initialValue = emptyList<SearchResult>(),
                         searchedQuery, shownSongs, shownAlbums, shownArtists,
                         searchSongs, searchAlbums, searchArtists, recordedOnlineCopies, linkResults,
                         searchSources, subsonicConfig,
                     ) {
-                        // A link's song is its file where it has been downloaded, as below.
-                        linkResults?.map { result ->
-                            if (result !is SearchResult.Song) result
-                            else SearchResult.Song(
-                                app.online.withCopiesIn(listOf(result.song), recordedOnlineCopies, onlineDownloads).firstOrNull() ?: result.song,
-                            )
-                        } ?: buildSearchResults(
-                            query = searchedQuery,
-                            librarySongs = shownSongs,
-                            libraryAlbums = shownAlbums,
-                            libraryArtists = shownArtists,
-                            // A song already downloaded is its file here too, as on an album
-                            // page: found only by the video it came from, it was offered to
-                            // stream as though it were not on the phone.
-                            onlineSongs = app.online.withCopiesIn(searchSongs, recordedOnlineCopies, onlineDownloads),
-                            onlineAlbums = searchAlbums,
-                            onlineArtists = searchArtists,
-                            sources = sourcesOn(),
-                        )
+                        buildingResults++
+                        try {
+                            val sources = sourcesOn()
+                            value = withContext(Dispatchers.Default) {
+                                // A link's song is its file where it has been downloaded, as below.
+                                linkResults?.map { result ->
+                                    if (result !is SearchResult.Song) result
+                                    else SearchResult.Song(
+                                        app.online.withCopiesIn(listOf(result.song), recordedOnlineCopies, onlineDownloads).firstOrNull() ?: result.song,
+                                    )
+                                } ?: buildSearchResults(
+                                    query = searchedQuery,
+                                    librarySongs = shownSongs,
+                                    libraryAlbums = shownAlbums,
+                                    libraryArtists = shownArtists,
+                                    // A song already downloaded is its file here too, as on an album
+                                    // page: found only by the video it came from, it was offered to
+                                    // stream as though it were not on the phone.
+                                    onlineSongs = app.online.withCopiesIn(searchSongs, recordedOnlineCopies, onlineDownloads),
+                                    onlineAlbums = searchAlbums,
+                                    onlineArtists = searchArtists,
+                                    sources = sources,
+                                )
+                            }
+                        } finally {
+                            buildingResults--
+                        }
                     }
                     SearchScreen(
-                        isSearching = isSearching,
+                        isSearching = isSearching || buildingResults > 0,
                         errorMessage = searchError.takeIf { SearchSource.ONLINE in sourcesOn() },
                         sourcesOffered = searchSourcesOffered,
                         sourcesOn = sourcesOn(),
