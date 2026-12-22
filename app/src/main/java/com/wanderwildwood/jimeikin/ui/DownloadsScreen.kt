@@ -127,7 +127,7 @@ private fun DownloadRow(
                     text = status.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    maxLines = 1,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
                 TextMMD(
                     text = stringResource(

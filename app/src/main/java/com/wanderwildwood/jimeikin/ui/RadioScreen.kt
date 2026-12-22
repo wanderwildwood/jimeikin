@@ -448,8 +448,8 @@ private fun StationRow(
             .combinedClickable(onClick = onPlay, onLongClick = onToggleFavourite)
             .padding(vertical = 10.dp),
     ) {
-        TextMMD(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2)
-        if (subtitle != null) TextMMD(subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        TextMMD(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        if (subtitle != null) TextMMD(subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         TextMMD(
             text = holdHint
                 ?: if (isFavourite) stringResource(R.string.player_radio_favorite_hold_to_remove) else stringResource(R.string.player_radio_hold_to_add),
@@ -512,9 +512,9 @@ private fun RowList(
                     .clickable { row.onClick() }
                     .padding(vertical = 10.dp),
             ) {
-                TextMMD(row.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+                TextMMD(row.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 if (row.subtitle != null) {
-                    TextMMD(row.subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    TextMMD(row.subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 }
             }
             if (index != rows.lastIndex) DottedRule(start = 0.dp)
@@ -791,9 +791,9 @@ private fun FolderRow(name: String, count: Int, onOpen: () -> Unit, onHold: () -
             stringResource(R.string.player_radio_folder_row, name),
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Bold,
-            maxLines = 2,
+            maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         )
-        TextMMD(plural(count), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        TextMMD(plural(count), style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -818,7 +818,7 @@ private fun FolderStations(
                     .combinedClickable(onClick = {}, onLongClick = onHoldFolder)
                     .padding(vertical = 10.dp),
             ) {
-                TextMMD(folder, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
+                TextMMD(folder, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 TextMMD(stringResource(R.string.player_radio_folder_hold_to_rename), style = MaterialTheme.typography.labelSmall)
             }
             HorizontalDividerMMD(thickness = 2.dp)
@@ -850,7 +850,7 @@ private fun StationFolderPage(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
     ) {
         item {
-            TextMMD(station.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
+            TextMMD(station.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             TextMMD(stringResource(R.string.player_radio_folder_put_in), style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.height(4.dp))
