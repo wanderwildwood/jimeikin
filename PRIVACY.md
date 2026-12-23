@@ -1,6 +1,6 @@
 # Music Box — Privacy Policy
 
-Version 2.18.62. Last reviewed 22 December 2026.
+Version 2.18.63. Last reviewed 23 December 2026.
 
 ## The short version
 
