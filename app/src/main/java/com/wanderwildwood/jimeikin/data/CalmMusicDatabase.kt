@@ -19,8 +19,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         HeartedSongEntity::class,
         AlbumCollectionEntity::class,
         CollectionAlbumEntity::class,
+        SongAddedEntity::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = false,
 )
 abstract class CalmMusicDatabase : RoomDatabase() {
@@ -33,6 +34,7 @@ abstract class CalmMusicDatabase : RoomDatabase() {
     abstract fun nameOverrideDao(): NameOverrideDao
     abstract fun heartedSongDao(): HeartedSongDao
     abstract fun collectionDao(): CollectionDao
+    abstract fun songAddedDao(): SongAddedDao
 
     companion object {
         @Volatile
@@ -132,6 +134,23 @@ abstract class CalmMusicDatabase : RoomDatabase() {
             }
         }
 
+        // When each song came into the library: one new table and nothing else touched. The songs
+        // already here arrived before anyone was counting, so they start from their file's date;
+        // a server's start from nothing until its next read brings the server's dates.
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS song_added (" +
+                        "songId TEXT NOT NULL PRIMARY KEY, " +
+                        "addedAt INTEGER NOT NULL)",
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO song_added(songId, addedAt) " +
+                        "SELECT id, COALESCE(localLastModifiedMillis, 0) FROM songs",
+                )
+            }
+        }
+
         fun getDatabase(context: Context): CalmMusicDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -139,7 +158,7 @@ abstract class CalmMusicDatabase : RoomDatabase() {
                     CalmMusicDatabase::class.java,
                     "calmmusic.db",
                 )
-                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+                    .addMigrations(MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
                     // Only a database from before the migrations began may be rebuilt. The
                     // blanket fallback this was would also have erased every playlist the first
                     // time a version went out without its migration; now that refuses to open,

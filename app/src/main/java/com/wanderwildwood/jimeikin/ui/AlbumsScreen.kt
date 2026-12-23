@@ -50,6 +50,8 @@ data class AlbumUiModel(
     val releaseYear: Int? = null,
     /** Where it streams from, if not the phone. The library works this out from its songs. */
     val origin: Origin? = originOf(sourceType),
+    /** When the newest of its songs came into the library; 0 where that is not known. */
+    val addedAt: Long = 0L,
 )
 
 @Composable
@@ -70,6 +72,8 @@ fun AlbumsScreen(
     /** How many collections of albums there are; the way to them heads the list. */
     collectionCount: Int = 0,
     onCollectionsClick: () -> Unit = {},
+    sort: LibrarySort = LibrarySort.NAME,
+    onSort: (LibrarySort) -> Unit = {},
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -133,6 +137,7 @@ fun AlbumsScreen(
             else -> {
                 val lastAlbumId = albums.lastOrNull()?.id
                 PagedColumnMMD(
+                    startsOverOn = sort,
                     onPullAtTop = onPullAtTop,
                     contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp),
                 ) {
@@ -149,6 +154,12 @@ fun AlbumsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        TopBarActions {
+            if (!isLoading && errorMessage == null && albums.isNotEmpty()) {
+                SortButton(LibrarySort.forAlbums, sort, onSort)
             }
         }
     }

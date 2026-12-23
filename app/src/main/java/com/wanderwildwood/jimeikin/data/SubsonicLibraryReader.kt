@@ -342,6 +342,7 @@ class SubsonicLibraryReader(
             durationMillis = optInt("duration").takeIf { it > 0 }?.let { it * 1000L },
             sizeBytes = optLong("size").takeIf { it > 0 },
             suffix = optString("suffix").takeIf { it.isNotBlank() },
+            addedAt = SongAdded.parseServerDate(optString("created")),
         )
     }
 

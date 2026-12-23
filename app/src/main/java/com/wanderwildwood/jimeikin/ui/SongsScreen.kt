@@ -29,6 +29,8 @@ data class SongUiModel(
     val sourceType: String = "ONLINE_SEARCH",
     val audioUri: String? = null,
     val album: String? = null,
+    /** When it came into the library, on the Songs page's rows; 0 where that is not known. */
+    val addedAt: Long = 0L,
 )
 
 /**
@@ -78,6 +80,8 @@ fun SongsScreen(
     onPullAtTop: (() -> Unit)? = null,
     /** Said in place of the list when it is empty because On phone only leaves nothing. */
     emptyNote: String? = null,
+    sort: LibrarySort = LibrarySort.NAME,
+    onSort: (LibrarySort) -> Unit = {},
 ) {
     Box(
         modifier = Modifier.fillMaxSize(),
@@ -143,6 +147,7 @@ fun SongsScreen(
 
             else -> {
                 PagedColumnMMD(
+                    startsOverOn = sort,
                     onPullAtTop = onPullAtTop,
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -178,6 +183,7 @@ fun SongsScreen(
 
         TopBarActions {
             if (!isLoading && errorMessage == null && songs.isNotEmpty()) {
+                SortButton(LibrarySort.forSongs, sort, onSort)
                 IconButton(
                     onClick = onShuffleClick,
                 ) {

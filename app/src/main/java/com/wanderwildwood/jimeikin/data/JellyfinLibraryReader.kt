@@ -117,7 +117,7 @@ class JellyfinLibraryReader(
         "Recursive" to "true",
         "SortBy" to "ParentIndexNumber,IndexNumber,SortName",
         // The file's size and its kind are on its media source, not on the item.
-        "Fields" to "MediaSources",
+        "Fields" to "MediaSources,DateCreated",
     )
 
     /** One item by its id, or null when there is none. */
@@ -189,6 +189,7 @@ class JellyfinLibraryReader(
             suffix = (optString("Container").ifBlank { source?.optString("Container").orEmpty() })
                 .substringBefore(',')
                 .takeIf { it.isNotBlank() },
+            addedAt = SongAdded.parseServerDate(optString("DateCreated")),
         )
     }
 

@@ -508,6 +508,8 @@ data class SubsonicSong(
     val durationMillis: Long?,
     val sizeBytes: Long?,
     val suffix: String?,
+    /** When the server says it got the song; null when it does not say. */
+    val addedAt: Long? = null,
 )
 
 /** Whether dotted version [a] comes before [b]: "1.8.0" is older than "1.13.0". */

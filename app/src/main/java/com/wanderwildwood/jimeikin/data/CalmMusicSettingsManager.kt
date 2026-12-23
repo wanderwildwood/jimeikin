@@ -1,5 +1,6 @@
 package com.wanderwildwood.jimeikin.data
 
+import com.wanderwildwood.jimeikin.ui.LibrarySort
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -246,6 +247,26 @@ class CalmMusicSettingsManager(context: Context) {
         _onPhoneOnly.value = on
     }
 
+    /** The order each library page is in, by [LibrarySort]; by name until the reader picks another. */
+    private fun storedSort(key: String, offered: List<LibrarySort>) =
+        MutableStateFlow(LibrarySort.fromStored(prefs.getString(key, null), offered))
+
+    private val _songsSort = storedSort(KEY_SORT_SONGS, LibrarySort.forSongs)
+    val songsSort: StateFlow<LibrarySort> = _songsSort.asStateFlow()
+    private val _albumsSort = storedSort(KEY_SORT_ALBUMS, LibrarySort.forAlbums)
+    val albumsSort: StateFlow<LibrarySort> = _albumsSort.asStateFlow()
+    private val _artistsSort = storedSort(KEY_SORT_ARTISTS, LibrarySort.forArtists)
+    val artistsSort: StateFlow<LibrarySort> = _artistsSort.asStateFlow()
+
+    fun setSongsSort(sort: LibrarySort) = store(_songsSort, KEY_SORT_SONGS, sort)
+    fun setAlbumsSort(sort: LibrarySort) = store(_albumsSort, KEY_SORT_ALBUMS, sort)
+    fun setArtistsSort(sort: LibrarySort) = store(_artistsSort, KEY_SORT_ARTISTS, sort)
+
+    private fun store(flow: MutableStateFlow<LibrarySort>, key: String, sort: LibrarySort) {
+        prefs.edit { putString(key, sort.name) }
+        flow.value = sort
+    }
+
     private val _artistsIgnoreThe = MutableStateFlow(prefs.getBoolean(KEY_ARTISTS_IGNORE_THE, false))
 
     /**
@@ -360,6 +381,9 @@ class CalmMusicSettingsManager(context: Context) {
         private const val KEY_SKIP_BUTTONS = "skip_buttons"
         private const val KEY_ON_PHONE_ONLY = "on_phone_only"
         private const val KEY_ARTISTS_IGNORE_THE = "artists_ignore_the"
+        private const val KEY_SORT_SONGS = "sort_songs"
+        private const val KEY_SORT_ALBUMS = "sort_albums"
+        private const val KEY_SORT_ARTISTS = "sort_artists"
         private const val KEY_KEEP_SERVER_FAVORITES = "keep_server_favorites"
         private const val KEY_KEEP_SERVER_PLAYLISTS = "keep_server_playlists"
         private const val KEY_KEEP_RECENT = "keep_recent"

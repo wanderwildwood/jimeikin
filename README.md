@@ -118,6 +118,12 @@ goes once every track on it is here, and pressing it fetches only the ones that 
 remembers which video each download came from; one downloaded before it did is recognized by
 its title and artist.
 
+## Sorting
+
+The sort button on Songs, Albums and Artists puts each page in an order of its own: by name, by
+artist, by year, by number of songs, or **Last added**, newest first. Music that was there before
+this was added goes by its file's date, and a music server's songs by the date the server gives.
+
 ## Collections of albums
 
 **Collections**, at the top of Albums, groups whole albums under a name of your own: jazz, cozy,

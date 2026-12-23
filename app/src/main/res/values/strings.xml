@@ -735,6 +735,16 @@
     <string name="library_songs_error">The songs could not be read</string>
     <string name="library_songs_empty_title">No songs yet</string>
     <!-- Screen-reader label for the shuffle button -->
+    <!-- The button and the title of the choice of order on Songs, Albums and Artists -->
+    <string name="library_sort_title">Sort by</string>
+    <string name="library_sort_name">Name</string>
+    <string name="library_sort_artist">Artist</string>
+    <!-- An album's year, newest first -->
+    <string name="library_sort_year">Year</string>
+    <!-- How many songs an artist has, most first -->
+    <string name="library_sort_song_count">Number of songs</string>
+    <!-- What came into the library most recently, first -->
+    <string name="library_sort_added">Last added</string>
     <string name="library_songs_shuffle">Shuffle songs</string>
 
     <!-- Album page -->

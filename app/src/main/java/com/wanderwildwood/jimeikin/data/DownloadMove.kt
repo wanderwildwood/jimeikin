@@ -144,6 +144,7 @@ object DownloadMove {
                     "UPDATE OR REPLACE name_overrides SET targetId = ? WHERE kind = ? AND targetId = ?",
                     arrayOf(newId, NameOverrides.SONG, row.id),
                 )
+                SongAdded.move(db, old = row.id, new = newId)
             } else {
                 db.execSQL("UPDATE songs SET audioUri = ? WHERE id = ?", arrayOf(newUri, row.id))
                 db.execSQL("UPDATE hearted_songs SET audioUri = ? WHERE songId = ?", arrayOf(newUri, row.id))

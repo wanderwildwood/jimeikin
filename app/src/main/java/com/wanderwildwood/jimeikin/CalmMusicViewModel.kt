@@ -2349,6 +2349,7 @@ class CalmMusicViewModel(
         artistNames: Collection<String>,
         albumIdToYear: Map<String, Int?>,
         songSourcesByAlbumId: Map<String, List<String>>,
+        addedByAlbumId: Map<String, Long> = emptyMap(),
     ): List<AlbumUiModel> {
         val groupOf = ArtistNames.grouping(artistNames)
         return albums
@@ -2371,6 +2372,7 @@ class CalmMusicViewModel(
                     sourceType = primary.sourceType,
                     releaseYear = duplicates.mapNotNull { albumIdToYear[it.id] }.maxOrNull(),
                     origin = originOf(duplicates.flatMap { songSourcesByAlbumId[it.id].orEmpty() }),
+                    addedAt = duplicates.maxOf { addedByAlbumId[it.id] ?: 0L },
                 )
             }
     }
@@ -2482,8 +2484,9 @@ class CalmMusicViewModel(
                 }
 
             // An artist whose every song is on a folder that cannot be read now goes with them.
+            val added = readAdded()
             val shelves = shelvesOf(
-                allSongs, allAlbums, allArtistsWithCounts,
+                allSongs, allAlbums, allArtistsWithCounts, added,
                 dropEmptyArtists = FolderReach.unreadable.value.isNotEmpty(),
             )
             _albumRowIds.value = allAlbums.mapTo(HashSet()) { it.id }
@@ -2492,7 +2495,7 @@ class CalmMusicViewModel(
             // and every album and artist row comes from what is shown. Only while it is on.
             _keptShelves.value = if (app.settingsManager.onPhoneOnly.value) {
                 shelvesOf(
-                    allSongs.filter { KeptOnPhone.isKept(it.sourceType) }, allAlbums, allArtistsWithCounts,
+                    allSongs.filter { KeptOnPhone.isKept(it.sourceType) }, allAlbums, allArtistsWithCounts, added,
                     dropEmptyArtists = true,
                 )
             } else {
@@ -2507,6 +2510,17 @@ class CalmMusicViewModel(
         } catch (_: Exception) {
         }
     }
+
+    /** When each song came into the library, by its id; what is new since the last look is dated first. */
+    private suspend fun readAdded(): Map<String, Long> = withContext(Dispatchers.IO) {
+        libraryRepository.stampNewSongs()
+        database.songAddedDao().all().associate { it.songId to it.addedAt }
+    }
+
+    /** An album is as new as its newest song. */
+    private fun addedByAlbum(songs: List<SongEntity>, added: Map<String, Long>): Map<String, Long> =
+        songs.filter { it.albumId != null }.groupingBy { it.albumId!! }
+            .fold(0L) { newest, song -> maxOf(newest, added[song.id] ?: 0L) }
 
     /** What the Songs, Albums and Artists pages show; see [shelvesOf]. */
     data class Shelves(
@@ -2523,6 +2537,7 @@ class CalmMusicViewModel(
         songs: List<SongEntity>,
         allAlbums: List<AlbumEntity>,
         allArtistsWithCounts: List<ArtistWithCounts>,
+        added: Map<String, Long>,
         dropEmptyArtists: Boolean,
     ): Shelves {
         val songModels = songs.map { entity ->
@@ -2532,10 +2547,12 @@ class CalmMusicViewModel(
                 artist = entity.artist,
                 durationText = com.wanderwildwood.jimeikin.formatDurationMillis(entity.durationMillis),
                 durationMillis = entity.durationMillis,
+                discNumber = entity.discNumber,
                 trackNumber = entity.trackNumber,
                 sourceType = entity.sourceType,
                 audioUri = entity.audioUri,
                 album = entity.album,
+                addedAt = added[entity.id] ?: 0L,
             )
         }
 
@@ -2565,9 +2582,10 @@ class CalmMusicViewModel(
             allArtistsWithCounts.map { it.name },
             albumIdToYear,
             songSourcesByAlbumId,
+            addedByAlbum(songs, added),
         )
 
-        val mergedArtists = mergeArtistsByName(allArtistsWithCounts, songs, allAlbums)
+        val mergedArtists = mergeArtistsByName(allArtistsWithCounts, songs, allAlbums, added)
             .let { artists -> if (dropEmptyArtists) artists.filter { it.songCount > 0 } else artists }
         return Shelves(songModels, mergedAlbums, mergedArtists)
     }
@@ -2596,6 +2614,7 @@ class CalmMusicViewModel(
         allArtistsWithCounts: List<ArtistWithCounts>,
         songs: List<SongEntity>,
         albums: List<AlbumEntity>,
+        added: Map<String, Long>,
     ): List<ArtistUiModel> {
         // A song reaches an artist two ways: by its own artistId, or through the album it is
         // on. The query this replaced joined on both, and counting only the first put a zero
@@ -2634,6 +2653,7 @@ class CalmMusicViewModel(
                     songCount = totalSongCount,
                     albumCount = totalAlbumCount,
                     origin = originOf(theirSongs.map { it.sourceType }),
+                    addedAt = theirSongs.maxOfOrNull { added[it.id] ?: 0L } ?: 0L,
                 )
             }
             .sortedBy { it.name.lowercase() }
@@ -2669,6 +2689,7 @@ class CalmMusicViewModel(
             val allSongs = withContext(Dispatchers.IO) { withoutServerDuplicates(offered(songDao.getAllSongs())) }
             val allAlbums = withContext(Dispatchers.IO) { albumDao.getAllAlbums() }
             val allArtistsWithCounts = withContext(Dispatchers.IO) { artistDao.getAllArtistsWithCounts() }
+            val added = readAdded()
             val allPlaylistsWithCounts = withContext(Dispatchers.IO) { playlistDao.getAllPlaylistsWithSongCount() }
 
             val uniqueAlbumCounts = allAlbums
@@ -2687,10 +2708,12 @@ class CalmMusicViewModel(
                     artist = entity.artist,
                     durationText = formatDurationMillis(entity.durationMillis),
                     durationMillis = entity.durationMillis,
+                    discNumber = entity.discNumber,
                     trackNumber = entity.trackNumber,
                     sourceType = entity.sourceType,
                     audioUri = entity.audioUri,
                     album = entity.album,
+                    addedAt = added[entity.id] ?: 0L,
                 )
             }
             val albumIdToYear: Map<String, Int?> = allSongs
@@ -2712,16 +2735,18 @@ class CalmMusicViewModel(
                 .filter { it.albumId != null }
                 .groupBy({ it.albumId!! }, { it.sourceType })
 
-            val mergedAlbums = mergeAlbums(allAlbums, allArtistsWithCounts.map { it.name }, albumIdToYear, songSourcesByAlbumId)
+            val mergedAlbums = mergeAlbums(
+                allAlbums, allArtistsWithCounts.map { it.name }, albumIdToYear, songSourcesByAlbumId, addedByAlbum(allSongs, added),
+            )
 
             _libraryAlbums.value = mergedAlbums
             _albumRowIds.value = allAlbums.mapTo(HashSet()) { it.id }
 
-            _libraryArtists.value = mergeArtistsByName(allArtistsWithCounts, allSongs, allAlbums)
+            _libraryArtists.value = mergeArtistsByName(allArtistsWithCounts, allSongs, allAlbums, added)
             if (app.settingsManager.onPhoneOnly.value) {
                 _keptShelves.value = withContext(Dispatchers.Default) {
                     shelvesOf(
-                        allSongs.filter { KeptOnPhone.isKept(it.sourceType) }, allAlbums, allArtistsWithCounts,
+                        allSongs.filter { KeptOnPhone.isKept(it.sourceType) }, allAlbums, allArtistsWithCounts, added,
                         dropEmptyArtists = true,
                     )
                 }

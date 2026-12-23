@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,8 +27,10 @@ fun PagedColumnMMD(
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
     /** A swipe down on the first page; see [PagedColumn]. Null where the list lives on the phone. */
     onPullAtTop: (() -> Unit)? = null,
+    /** The list goes back to its first page when this changes: the order it is in. */
+    startsOverOn: Any? = null,
     content: LazyListScope.() -> Unit,
-) {
+) = key(startsOverOn) {
     PagedColumn(
         modifier = modifier.fillMaxSize(),
         state = rememberLazyListState(),

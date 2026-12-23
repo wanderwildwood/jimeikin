@@ -395,6 +395,8 @@ class LibraryRepository(
 
             // The caller refreshes from the database itself; building UI models here meant
             // reading the whole library a second time at the end of every scan.
+            // Dated before the scan is marked done: the first one goes by the files' own dates.
+            withContext(Dispatchers.IO) { stampNewSongs() }
             app.settingsManager.updateLastLocalLibraryScanMillis(System.currentTimeMillis())
 
             return LocalResyncResult(
@@ -503,6 +505,12 @@ class LibraryRepository(
      * Ids read from a chosen folder that playlists or hearts still hold but no song has: left
      * behind when their songs went from the library and were not found again in the same scan.
      */
+    /** See [SongAddedDao.stampNew]. */
+    suspend fun stampNewSongs() = database.songAddedDao().stampNew(
+        firstScan = app.settingsManager.getLastLocalLibraryScanMillis() == 0L,
+        now = System.currentTimeMillis(),
+    )
+
     private fun orphanFolderSongIds(): Set<String> {
         val ids = HashSet<String>()
         val db = database.openHelper.readableDatabase
@@ -529,6 +537,7 @@ class LibraryRepository(
                 db.execSQL("DELETE FROM playlist_tracks WHERE songId = ?", arrayOf(old))
                 db.execSQL("DELETE FROM hearted_songs WHERE songId = ?", arrayOf(old))
                 db.execSQL("DELETE FROM name_overrides WHERE kind = ? AND targetId = ?", arrayOf(NameOverrides.SONG, old))
+                SongAdded.move(db, old = old, new = new)
             }
         }
         app.hearts.refresh()

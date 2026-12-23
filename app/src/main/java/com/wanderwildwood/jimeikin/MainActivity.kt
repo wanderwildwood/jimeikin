@@ -114,6 +114,7 @@ import com.wanderwildwood.jimeikin.ui.LocalEditDetails
 import com.wanderwildwood.jimeikin.data.TagEditor
 import com.wanderwildwood.jimeikin.data.FolderReach
 import com.wanderwildwood.jimeikin.data.MusicFolderSongs
+import com.wanderwildwood.jimeikin.ui.LibrarySort
 import com.wanderwildwood.jimeikin.ui.LocalTopBarActions
 import com.wanderwildwood.jimeikin.ui.TopBarActionsSlot
 import com.wanderwildwood.jimeikin.ui.Icons
@@ -475,18 +476,26 @@ fun CalmMusic(
     val onPhoneOnly by viewModel.onPhoneOnly.collectAsState()
     val keptShelves by viewModel.keptShelves.collectAsState()
     val keptPending = onPhoneOnly && keptShelves == null
-    val shownSongs = if (onPhoneOnly) keptShelves?.songs.orEmpty() else librarySongs
-    val shownAlbums = if (onPhoneOnly) keptShelves?.albums.orEmpty() else libraryAlbums
+    val songsShelf = if (onPhoneOnly) keptShelves?.songs.orEmpty() else librarySongs
+    val albumsShelf = if (onPhoneOnly) keptShelves?.albums.orEmpty() else libraryAlbums
     // Sorted past a leading "The" only when the reader turned that on (Settings, off to begin with).
     val artistsIgnoreThe by viewModel.artistsIgnoreThe.collectAsState()
     val artistsShelf = if (onPhoneOnly) keptShelves?.artists.orEmpty() else libraryArtists
-    val shownArtists = remember(artistsShelf, artistsIgnoreThe) {
+    val artistsByName = remember(artistsShelf, artistsIgnoreThe) {
         if (artistsIgnoreThe) {
             artistsShelf.sortedWith(compareBy({ ArtistNames.sortIgnoringThe(it.name) }, { it.name.lowercase() }))
         } else {
             artistsShelf
         }
     }
+    // The order picked on each page. Playing from Songs queues them in the order shown.
+    val songsSort by settingsManager.songsSort.collectAsState()
+    val albumsSort by settingsManager.albumsSort.collectAsState()
+    val artistsSort by settingsManager.artistsSort.collectAsState()
+    val artistSortKey: (String) -> String = if (artistsIgnoreThe) ArtistNames::sortIgnoringThe else { name -> name.lowercase() }
+    val shownSongs = remember(songsShelf, songsSort, artistsIgnoreThe) { LibrarySort.songs(songsShelf, songsSort, artistSortKey) }
+    val shownAlbums = remember(albumsShelf, albumsSort, artistsIgnoreThe) { LibrarySort.albums(albumsShelf, albumsSort, artistSortKey) }
+    val shownArtists = remember(artistsByName, artistsSort) { LibrarySort.artists(artistsByName, artistsSort) }
     val landedForShelves by viewModel.landedDownloads.collectAsState()
     val onPhoneOnlyEmpty = if (onPhoneOnly) stringResource(R.string.library_on_phone_only_empty) else null
     val libraryPlaylistsState by playlistsViewModel.playlists.collectAsState()
@@ -2488,6 +2497,8 @@ fun CalmMusic(
                         },
                         onPullAtTop = libraryPull,
                         emptyNote = onPhoneOnlyEmpty,
+                        sort = artistsSort,
+                        onSort = settingsManager::setArtistsSort,
                     )
                 }
                 composable(Screen.FileUnder.route) {
@@ -2564,6 +2575,8 @@ fun CalmMusic(
                         onOpenMusicServerClick = openMusicServer,
                         onPullAtTop = libraryPull,
                         emptyNote = onPhoneOnlyEmpty,
+                        sort = songsSort,
+                        onSort = settingsManager::setSongsSort,
                     )
                 }
                 composable(Screen.Albums.route) {
@@ -2584,6 +2597,8 @@ fun CalmMusic(
                         },
                         onPullAtTop = libraryPull,
                         emptyNote = onPhoneOnlyEmpty,
+                        sort = albumsSort,
+                        onSort = settingsManager::setAlbumsSort,
                         collectionCount = collections?.size ?: 0,
                         onCollectionsClick = { navController.navigate(Screen.Collections.route) { launchSingleTop = true } },
                     )

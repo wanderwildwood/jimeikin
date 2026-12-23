@@ -43,6 +43,8 @@ data class ArtistUiModel(
     val albumCount: Int,
     /** Where their songs stream from, if any of them are not on the phone. */
     val origin: Origin? = null,
+    /** When the newest of their songs came into the library; 0 where that is not known. */
+    val addedAt: Long = 0L,
 )
 
 @Composable
@@ -62,6 +64,8 @@ fun ArtistsScreen(
     onPullAtTop: (() -> Unit)? = null,
     /** Said in place of the list when it is empty because On phone only leaves nothing. */
     emptyNote: String? = null,
+    sort: LibrarySort = LibrarySort.NAME,
+    onSort: (LibrarySort) -> Unit = {},
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         when {
@@ -123,6 +127,7 @@ fun ArtistsScreen(
             else -> {
                 val lastArtistId = artists.lastOrNull()?.id
                 PagedColumnMMD(
+                    startsOverOn = sort,
                     onPullAtTop = onPullAtTop,
                     contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp),
                 ) {
@@ -139,6 +144,12 @@ fun ArtistsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        TopBarActions {
+            if (!isLoading && errorMessage == null && artists.isNotEmpty()) {
+                SortButton(LibrarySort.forArtists, sort, onSort)
             }
         }
     }

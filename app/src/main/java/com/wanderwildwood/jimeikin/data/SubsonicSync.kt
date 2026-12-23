@@ -73,6 +73,7 @@ object SubsonicSync {
                 }
                 if (albums.isNotEmpty()) albumDao.upsertAll(albums)
                 if (artists.isNotEmpty()) artistDao.upsertAll(artists)
+                database?.songAddedDao()?.let { date(it, library.songs) }
             }
             if (database != null) database.withTransaction { replace() } else replace()
         }
@@ -80,6 +81,17 @@ object SubsonicSync {
         if (playlistDao != null) syncPlaylists(client, songDao, playlistDao)
 
         return SubsonicResult.Success(songs.size)
+    }
+
+    /**
+     * Dates the server's songs for "Last added". A server that gives no dates has its first read
+     * left at the bottom, all of it being equally old news, and what a later read brings is new.
+     */
+    private suspend fun date(dao: SongAddedDao, songs: List<SubsonicSong>) {
+        val undated = if (dao.hasServerSongs()) System.currentTimeMillis() else 0L
+        val (known, unknown) = songs.partition { it.addedAt != null }
+        dao.set(known.map { SongAddedEntity(songId(it.id), it.addedAt ?: undated) })
+        dao.setIfAbsent(unknown.map { SongAddedEntity(songId(it.id), undated) })
     }
 
     /** The rows a library read becomes: its songs, albums and artists. */
