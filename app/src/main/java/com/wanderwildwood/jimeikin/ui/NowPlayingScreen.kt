@@ -102,6 +102,9 @@ fun NowPlayingScreen(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
             ) {}
+            // This page is drawn over the app's frame, so it leaves room for the status bar itself.
+            // On Android 12 the system has already done it and this adds nothing.
+            .statusBarsPadding()
             .padding(16.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
