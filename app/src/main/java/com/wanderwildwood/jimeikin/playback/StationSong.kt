@@ -13,7 +13,7 @@ import androidx.media3.extractor.metadata.id3.TextInformationFrame
 object StationSong {
 
     /** What advert systems write where the song goes: "ADWTAG_30000 - ...", "STOP ADBREAK 3". */
-    private val ADVERT = Regex("\\bADWTAG|\\bADBREAK\\b")
+    private val ADVERT = Regex("\\bADWTAG|\\bADBREAK\\b|\\bbe right back after\\b", RegexOption.IGNORE_CASE)
 
     /**
      * What [metadata] says about the song, cleaned; null when it says nothing about one, and ""

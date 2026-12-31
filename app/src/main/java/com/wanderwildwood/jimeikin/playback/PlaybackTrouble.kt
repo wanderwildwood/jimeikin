@@ -70,8 +70,9 @@ object PlaybackTrouble {
     fun beforePlaying(streamsFromServer: Boolean, serverSignedIn: Boolean): Trouble? =
         if (streamsFromServer && !serverSignedIn) Trouble.SERVER_SIGNED_OUT else null
 
-    /** A server song that has sat loading too long: no login, no internet, or the server not answering. */
-    fun stalled(online: Boolean, serverSignedIn: Boolean): Trouble = when {
+    /** A server song or a [station] that has sat loading too long: no login, no internet, or the server not answering. */
+    fun stalled(online: Boolean, serverSignedIn: Boolean, station: Boolean = false): Trouble = when {
+        station -> ofStation(online)
         !serverSignedIn -> Trouble.SERVER_SIGNED_OUT
         !online -> Trouble.NO_INTERNET
         else -> Trouble.SERVER_UNREACHABLE

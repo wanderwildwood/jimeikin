@@ -133,6 +133,7 @@ class PlaybackTroubleTest {
     fun aStationHasItsOwnWords() {
         assertEquals(Trouble.STATION_SILENT, PlaybackTrouble.ofStation(online = true))
         assertEquals(Trouble.STATION_OFFLINE, PlaybackTrouble.ofStation(online = false))
+        assertEquals(Trouble.STATION_SILENT, PlaybackTrouble.stalled(online = true, serverSignedIn = false, station = true))
         assertEquals(listOf(Trouble.STATION_SILENT, Trouble.STATION_OFFLINE), Trouble.entries.filter { it.aboutStation })
     }
 }

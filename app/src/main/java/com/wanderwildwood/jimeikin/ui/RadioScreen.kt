@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -1052,6 +1053,8 @@ private fun RadioSearch(
     onMore: (() -> Unit)? = null,
     loadingMore: Boolean = false,
 ) {
+    // A station chosen while still typing: the keyboard would stay up over the player.
+    val keyboard = LocalSoftwareKeyboardController.current
     PagedColumnMMD(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -1095,7 +1098,10 @@ private fun RadioSearch(
                         .ifBlank { stringResource(R.string.player_radio_somewhere) },
                     quality = channel.quality(),
                     isFavourite = channel.id in keptIds,
-                    onPlay = { onPlay(channel) },
+                    onPlay = {
+                        keyboard?.hide()
+                        onPlay(channel)
+                    },
                     onToggleFavourite = { onToggleFavourite(channel) },
                 )
                 DottedRule(start = 0.dp)

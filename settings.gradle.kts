@@ -1,4 +1,11 @@
 pluginManagement {
+    // The R8 that comes with the Android plugin 9.3.0 (9.3.16) mixes up values in very long
+    // functions: the main screen's was refused at start, or drawn without its title and tabs.
+    // 9.3.33 and 9.3.34 mend that. Goes when the plugin itself brings 9.3.34 or newer.
+    buildscript {
+        repositories { google() }
+        dependencies { classpath("com.android.tools:r8:9.3.38") }
+    }
     repositories {
         google()
         mavenCentral()

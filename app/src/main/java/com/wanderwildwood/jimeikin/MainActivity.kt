@@ -314,7 +314,6 @@ fun CalmMusic(
     val playbackState by viewModel.playbackState.collectAsState()
     // A dropped station being asked for again: "Reconnecting…" where "Live" was (RejoinBudget).
     val reconnecting by PlaybackService.reconnecting.collectAsState()
-    val stationSong by PlaybackService.stationSong.collectAsState()
     val sleepMinutesLeft by PlaybackService.sleepMinutesLeft.collectAsState()
     // A station sent to a speaker on the home network (DlnaCast), and the choice of where.
     val playingOn by com.wanderwildwood.jimeikin.data.DlnaCast.playingOn.collectAsState()
@@ -1809,14 +1808,11 @@ fun CalmMusic(
                         stillId == id && id != stalledFor && !PlaybackService.reconnecting.value
                     ) {
                         stalledFor = id
-                        playbackTrouble = if (radio) {
-                            PlaybackTrouble.ofStation(isOnline(appContext))
-                        } else {
-                            PlaybackTrouble.stalled(
-                                online = isOnline(appContext),
-                                serverSignedIn = settingsManager.subsonicConfig.value != null,
-                            )
-                        }
+                        playbackTrouble = PlaybackTrouble.stalled(
+                            online = isOnline(appContext),
+                            serverSignedIn = settingsManager.subsonicConfig.value != null,
+                            station = radio,
+                        )
                     }
                 }
             }
@@ -1954,12 +1950,7 @@ fun CalmMusic(
                         openMusicServer()
                     }
                     Trouble.FOLDER_GONE -> troubleFolder?.let(chooseFolderAgain) ?: chooseFolder()
-                    Trouble.STATION_SILENT -> localMediaController?.let { controller ->
-                        controller.stop()
-                        controller.seekToDefaultPosition()
-                        controller.prepare()
-                        controller.play()
-                    }
+                    Trouble.STATION_SILENT -> askStationAgain(localMediaController)
                     Trouble.NO_INTERNET, Trouble.STATION_OFFLINE -> openSystemPage(context, Intent(Settings.ACTION_WIRELESS_SETTINGS))
                     Trouble.NO_FILE_ACCESS -> openSystemPage(
                         context,
@@ -3231,9 +3222,7 @@ fun CalmMusic(
             NowPlayingScreen(
                 title = names?.songTitle(song.id) ?: song.title,
                 artist = song.artist.ifBlank { if (song.sourceType == "LOCAL_FILE" || song.sourceType == "ONLINE_SEARCH_DOWNLOAD") localFileLabel else "" },
-                // Under a station's name stands the song it says it is playing. A station sent to
-                // a speaker is heard there, and this phone no longer hears what it says.
-                album = if (song.sourceType == "RADIO") stationSong.takeIf { playingOn == null } else song.album,
+                album = albumLine(song, onSpeaker = playingOn != null),
                 isPlaying = playbackState.isPlaybackPlaying,
                 isLoading = playbackState.isBuffering,
                 currentPosition = playbackState.nowPlayingPositionMs.coerceAtMost(displayDuration),
@@ -3927,6 +3916,26 @@ private fun initialFolderPickerUri(context: Context): Uri? {
 private fun streamsFromServer(viewModel: CalmMusicViewModel, mediaId: String?): Boolean {
     val song = viewModel.playbackState.value.nowPlayingSong ?: return false
     return mediaId != null && song.id == mediaId && song.sourceType == "SUBSONIC"
+}
+
+/**
+ * The line under the title: a song's album, or, under a station's name, the song it says it is
+ * playing. A station sent to a speaker is heard there, and this phone no longer hears what it says.
+ */
+@Composable
+private fun albumLine(song: SongUiModel, onSpeaker: Boolean): String? {
+    if (song.sourceType != "RADIO") return song.album
+    val named by PlaybackService.stationSong.collectAsState()
+    return named.takeIf { !onSpeaker }
+}
+
+/** Asks a station that did not answer for its stream once more, from its now. */
+private fun askStationAgain(controller: Player?) {
+    if (controller == null) return
+    controller.stop()
+    controller.seekToDefaultPosition()
+    controller.prepare()
+    controller.play()
 }
 
 /** Whether the phone has a network that reaches the internet. For [PlaybackTrouble]. */

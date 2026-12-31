@@ -139,6 +139,27 @@ class PlaybackService : MediaSessionService() {
             stopRejoining()
             return false
         }
+        return rejoinSoon(id)
+    }
+
+    /**
+     * A station has no end: one that closes its stream in good order has dropped just the same,
+     * and is asked again like any other drop. Taken for a song played to its end, it only fell silent.
+     */
+    private fun stationClosed(player: Player) {
+        val id = player.currentMediaItem?.mediaId
+        if (!player.playWhenReady) return
+        player.stop()
+        if (!rejoinSoon(id)) {
+            errorCallback?.invoke(
+                PlaybackException("station closed its stream", null, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED),
+            )
+        }
+    }
+
+    /** Asks for the station again after the next gap; false when the tries are spent. */
+    private fun rejoinSoon(id: String?): Boolean {
+        _stationSong.value = null
         val now = android.os.SystemClock.elapsedRealtime()
         val gap = rejoin.next(now)
         if (gap == null) {
@@ -409,7 +430,9 @@ class PlaybackService : MediaSessionService() {
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 super.onPlaybackStateChanged(playbackState)
-                if (playbackState == Player.STATE_ENDED) {
+                if (playbackState == Player.STATE_ENDED && isRadio(player.currentMediaItem?.mediaId)) {
+                    stationClosed(player)
+                } else if (playbackState == Player.STATE_ENDED) {
                     holdThroughGap()
                     player.currentMediaItem?.mediaId?.let { (application as? CalmMusic)?.resumePlaces?.finished(it) }
                     // Played to its end: "Keep recently played songs" may keep it.

@@ -38,6 +38,7 @@ class StationSongTest {
     fun advertsAreNotSongs() {
         for (advert in listOf(
             "ADWTAG_30000 - Hill Radio - We'll Be Right Back After This Message", "STOP ADBREAK 3", "_",
+            "Hill Radio - We’ll Be Right Back After This Message",
             " - text=\"Tech Report\" song_spot=\"T\" spotInstanceId=\"-1\"",
         )) {
             assertEquals(advert, "", StationSong.clean(advert, null))
