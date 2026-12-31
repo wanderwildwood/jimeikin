@@ -65,6 +65,12 @@ object SubsonicDownloader {
             runCatching { File(target.path + STREAM_SUFFIX).writeText(ServerLogin.strip(song.audioUri)) }
         }
         if (target.exists() && target.length() > 0) return@withContext SubsonicResult.Success(target)
+        // Another app (or an earlier install) may already have this track in
+        // Music/<Artist>/<Album>/<Artist> - <Title>.<ext>: reuse it.
+        findSharedCopy(song)?.let { existing ->
+            onProgress(1f)
+            return@withContext SubsonicResult.Success(existing)
+        }
 
         // Fetched into the cache when it is going to the music folder, and copied there whole.
         val partial = if (PublicDownloads.isAvailable) {
@@ -149,9 +155,9 @@ object SubsonicDownloader {
     }
 
     /**
-     * Copies a finished download into Music/Music Box as "Artist - Title", with the extension
-     * of what it really is: its first bytes are read first, then the server's word is taken.
-     * Null when neither says it is a kind of audio the phone knows.
+     * Copies a finished download into Music/<Artist>/<Album>/ as "Artist - Title", with the
+     * extension of what it really is: its first bytes are read first, then the server's word
+     * is taken. Null when neither says it is a kind of audio the phone knows.
      */
     @androidx.annotation.RequiresApi(30)
     internal fun savePublic(context: Context, song: SongEntity, file: File, contentType: String?): PublicDownloads.Saved? {
@@ -161,7 +167,26 @@ object SubsonicDownloader {
         val base = PublicDownloads.safeName(
             listOf(song.artist, song.title).filter { it.isNotBlank() }.joinToString(" - "),
         ).ifBlank { "Song" }
-        return PublicDownloads.save(context, file, "$base.$ext", mime)
+        return PublicDownloads.save(context, file, "$base.$ext", mime, sharedRelativePath(song))
+    }
+
+    /** The shared offline layout: Music/<Artist>/<Album>/. */
+    internal fun sharedRelativePath(song: SongEntity): String {
+        val artist = PublicDownloads.safeName(song.artist).ifBlank { "Unknown Artist" }
+        val album = PublicDownloads.safeName(song.album.orEmpty()).ifBlank { "Unknown Album" }
+        return "Music/$artist/$album/"
+    }
+
+    /** An already-downloaded copy in the shared Music/<Artist>/<Album>/ folder, if any. */
+    internal fun findSharedCopy(song: SongEntity): File? {
+        val relative = sharedRelativePath(song)
+        val dir = File(Environment.getExternalStorageDirectory(), relative)
+        if (!dir.isDirectory) return null
+        val base = PublicDownloads.safeName(
+            listOf(song.artist, song.title).filter { it.isNotBlank() }.joinToString(" - "),
+        ).ifBlank { "Song" }
+        val extensions = listOf("mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "webm")
+        return extensions.map { File(dir, "$base.$it") }.firstOrNull { it.isFile && it.length() > 0 }
     }
 
     /**

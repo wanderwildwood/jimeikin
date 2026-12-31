@@ -312,12 +312,15 @@ class PlaybackService : MediaSessionService() {
         super.onCreate()
         createNotificationChannel()
 
+        // A 500 ms playback threshold held live radio at 96-128 kbit/s back
+        // before the first note. Start as soon as the first frames arrive
+        // (100 ms) and rebuffer at 250 ms, keeping the same 30 s target buffer.
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
                 30_000,
                 120_000,
-                500,
-                1000
+                100,
+                250
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()

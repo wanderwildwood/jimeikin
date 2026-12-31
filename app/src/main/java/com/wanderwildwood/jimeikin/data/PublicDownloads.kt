@@ -61,9 +61,14 @@ object PublicDownloads {
         return card ?: MediaStore.VOLUME_EXTERNAL_PRIMARY
     }
 
-    /** Whether [path] is a file in a Music Box folder, on any storage. */
+    /** Whether [path] is a file in a Music Box folder or in shared Music (server downloads). */
     fun isPublic(path: String?): Boolean =
-        path != null && path.contains("/" + relativePath)
+        path != null && (path.contains("/" + relativePath) || isSharedMusic(path))
+
+    /** True for files under the phone's public Music tree, not an app's private folder. */
+    fun isSharedMusic(path: String?): Boolean =
+        path != null && (path.startsWith(Environment.getExternalStorageDirectory().absolutePath + "/Music/") ||
+            Regex("^/storage/[^/]+/Music/").containsMatchIn(path))
 
     /** The file a row's audio uri names, when it is a file:// path. */
     fun fileOf(audioUri: String?): File? {
@@ -80,13 +85,20 @@ object PublicDownloads {
      * MediaStore numbers the name, "Song (1).m4a", when the folder already has one.
      */
     @RequiresApi(30)
-    fun save(context: Context, source: File, displayName: String, mimeType: String): Saved {
+    fun save(
+        context: Context,
+        source: File,
+        displayName: String,
+        mimeType: String,
+        relativePath: String = this.relativePath,
+    ): Saved {
+        val folder = if (relativePath.endsWith("/")) relativePath else "$relativePath/"
         val resolver = context.contentResolver
         val collection = MediaStore.Audio.Media.getContentUri(volume(context))
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         val uri = resolver.insert(collection, values) ?: throw IOException("MediaStore would not take $displayName")
@@ -196,8 +208,8 @@ object PublicDownloads {
                 context.contentResolver.query(
                     MediaStore.Audio.Media.getContentUri(volume),
                     arrayOf(MediaStore.MediaColumns.DATA),
-                    "${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
-                    arrayOf(relativePath),
+                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    arrayOf("$relativePath%"),
                     null,
                 )?.use { cursor ->
                     while (cursor.moveToNext()) {
