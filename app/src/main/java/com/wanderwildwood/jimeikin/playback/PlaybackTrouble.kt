@@ -45,8 +45,17 @@ enum class Trouble {
     /** The song service takes the phone for a machine, for a while. */
     TAKEN_FOR_MACHINE,
 
+    /** A radio station that does not answer, or sends something that is not sound. */
+    STATION_SILENT,
+
+    /** A radio station, and nothing is reaching the internet. */
+    STATION_OFFLINE,
+
     /** Anything else. Says so, rather than nothing. */
-    CANT_PLAY,
+    CANT_PLAY;
+
+    /** About a radio station, and so over as soon as the station sounds. */
+    val aboutStation: Boolean get() = this == STATION_SILENT || this == STATION_OFFLINE
 }
 
 /** The song service wants proof that this is not a machine. It passes by itself. */
@@ -54,7 +63,7 @@ class TakenForMachine(cause: Throwable) : RuntimeException(cause.message, cause)
 
 object PlaybackTrouble {
 
-    /** How long a server song may sit loading before it is said to be stuck. */
+    /** How long a server song or a station may sit loading before it is said to be stuck. */
     const val STALL_MS = 20_000L
 
     /** A server song with no login to play it with: said before it is tried, not after. */
@@ -67,6 +76,9 @@ object PlaybackTrouble {
         !online -> Trouble.NO_INTERNET
         else -> Trouble.SERVER_UNREACHABLE
     }
+
+    /** A radio station that will not play, or has sat loading for [STALL_MS]. */
+    fun ofStation(online: Boolean): Trouble = if (online) Trouble.STATION_SILENT else Trouble.STATION_OFFLINE
 
     /**
      * A player error, read from its [errorCode] (a [PlaybackException] code) and, for a refused

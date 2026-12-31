@@ -44,6 +44,10 @@ data class RadioChannel(
     val country: String,
     /** The address the station plays from (`url_resolved`); what is stored when it is kept. */
     val streamUrl: String,
+    /** The sound's format as the directory gives it ("MP3"), or null when it does not know. */
+    val format: String? = null,
+    /** Its rate in kilobits a second, or null when the directory does not know. */
+    val kbps: Int? = null,
 )
 
 /**
@@ -310,6 +314,18 @@ object RadioBrowser {
         return showing + next.filter { ids.add(it.id) }
     }
 
+    /** The directory's codec as a listener knows it: "AAC,H.264" is AAC with a picture; "UNKNOWN" is nothing. */
+    fun formatName(codec: String): String? {
+        val name = codec.substringBefore(',').trim()
+        return name.takeIf { it.isNotEmpty() && !it.equals("UNKNOWN", ignoreCase = true) }
+    }
+
+    /** The directory's rate, which is 0 for many, and now and then given in bits instead of kilobits. */
+    fun rate(bitrate: Int): Int? {
+        val kbps = if (bitrate >= 8_000) bitrate / 1_000 else bitrate
+        return kbps.takeIf { it in 8..2_000 }
+    }
+
     /** Maps Radio Browser's JSON array to the station model; unusable rows are left out. */
     fun parseStations(json: String): List<RadioChannel> {
         val array = try { JSONArray(json) } catch (e: Exception) { return emptyList() }
@@ -328,6 +344,8 @@ object RadioBrowser {
                 place = o.optString("state").trim(),
                 country = o.optString("country").trim(),
                 streamUrl = stream,
+                format = formatName(o.optString("codec")),
+                kbps = rate(o.optInt("bitrate", 0)),
             )
         }
     }

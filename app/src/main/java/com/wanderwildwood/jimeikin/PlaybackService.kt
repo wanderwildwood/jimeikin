@@ -283,6 +283,11 @@ class PlaybackService : MediaSessionService() {
 
         private val _reconnecting = MutableStateFlow(false)
 
+        private val _stationSong = MutableStateFlow<String?>(null)
+
+        /** The song the station playing now says it is playing; null when it names none. */
+        val stationSong: StateFlow<String?> = _stationSong
+
         private val _sleepMinutesLeft = MutableStateFlow<Int?>(null)
 
         /** Whole minutes until the sleep timer pauses the music; null with no timer set. */
@@ -365,6 +370,14 @@ class PlaybackService : MediaSessionService() {
                 }
             }
 
+            override fun onMetadata(metadata: Metadata) {
+                val item = player.currentMediaItem ?: return
+                if (!isRadio(item.mediaId)) return
+                val song = com.wanderwildwood.jimeikin.playback.StationSong
+                    .from(metadata, item.mediaMetadata.title?.toString()) ?: return
+                _stationSong.value = song.ifEmpty { null }
+            }
+
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 com.wanderwildwood.jimeikin.playback.SoundShaping.attach(this@PlaybackService, audioSessionId)
             }
@@ -408,8 +421,9 @@ class PlaybackService : MediaSessionService() {
 
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) {
                 super.onMediaItemTransition(mediaItem, reason)
+                _stationSong.value = null
                 stopRejoining()
-                rejoin.reset()
+                rejoin.newStation()
                 gaveUpOn = null
                 keepSpot(player)
                 // Played through into the next file, or round again: the one before is finished.

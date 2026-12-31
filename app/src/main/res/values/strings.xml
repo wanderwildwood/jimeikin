@@ -273,6 +273,7 @@
     <string name="player_live">Live</string>
     <!-- What is playing: a sound format, MP3 or AAC, and its rate. -->
     <string name="player_quality">%1$s · %2$d kbps</string>
+    <string name="player_quality_rate">%1$d kbps</string>
     <string name="player_reconnecting">Reconnecting…</string>
     <string name="player_sleep">Sleep</string>
     <string name="player_play_on">Play on</string>
@@ -854,6 +855,10 @@
     <string name="trouble_machine">The song service has taken this phone for a robot and is sending no songs to it for a while. This passes by itself. Try again in a few minutes. Songs saved on the phone still play.</string>
     <string name="trouble_cant_play_title">Can\'t play this song</string>
     <string name="trouble_cant_play">Something went wrong playing it. Try another song, or this one again later.</string>
+    <string name="trouble_station_title">This station isn\'t answering</string>
+    <string name="trouble_station">It may be off the air for now, or its address may have changed.</string>
+    <string name="trouble_station_offline">A station needs the internet, and the phone isn\'t connected.</string>
+    <string name="trouble_fix_station">Try again</string>
     <string name="trouble_fix_server">Music server</string>
     <string name="trouble_fix_internet">Internet settings</string>
     <string name="trouble_fix_access">Permissions</string>

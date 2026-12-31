@@ -128,4 +128,11 @@ class PlaybackTroubleTest {
         assertEquals(Trouble.NO_INTERNET, PlaybackTrouble.stalled(online = false, serverSignedIn = true))
         assertEquals(Trouble.SERVER_UNREACHABLE, PlaybackTrouble.stalled(online = true, serverSignedIn = true))
     }
+
+    @Test
+    fun aStationHasItsOwnWords() {
+        assertEquals(Trouble.STATION_SILENT, PlaybackTrouble.ofStation(online = true))
+        assertEquals(Trouble.STATION_OFFLINE, PlaybackTrouble.ofStation(online = false))
+        assertEquals(listOf(Trouble.STATION_SILENT, Trouble.STATION_OFFLINE), Trouble.entries.filter { it.aboutStation })
+    }
 }

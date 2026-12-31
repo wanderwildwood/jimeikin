@@ -74,4 +74,14 @@ class RadioBrowserTest {
         assertEquals(RadioBrowser.LIMIT, RadioBrowser.parsePage(full, asked).more?.offset)
         assertNull(RadioBrowser.parsePage(json, asked).more)
     }
+
+    @Test
+    fun theQualityIsSaidOnlyWhenTheDirectoryKnowsIt() {
+        fun one(codec: String, bitrate: Int) = RadioBrowser.parseStations(
+            """[{"stationuuid":"u","name":"Hill Radio","url_resolved":"https://example.org/a","codec":"$codec","bitrate":$bitrate}]""",
+        ).single().let { it.format to it.kbps }
+        assertEquals("MP3" to 128, one("MP3", 128))
+        assertEquals("AAC" to 96, one("AAC,H.264", 96_000))
+        assertEquals(null to null, one("UNKNOWN", 0))
+    }
 }

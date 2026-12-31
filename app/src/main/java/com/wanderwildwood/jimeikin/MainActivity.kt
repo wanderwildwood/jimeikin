@@ -314,6 +314,7 @@ fun CalmMusic(
     val playbackState by viewModel.playbackState.collectAsState()
     // A dropped station being asked for again: "Reconnecting…" where "Live" was (RejoinBudget).
     val reconnecting by PlaybackService.reconnecting.collectAsState()
+    val stationSong by PlaybackService.stationSong.collectAsState()
     val sleepMinutesLeft by PlaybackService.sleepMinutesLeft.collectAsState()
     // A station sent to a speaker on the home network (DlnaCast), and the choice of where.
     val playingOn by com.wanderwildwood.jimeikin.data.DlnaCast.playingOn.collectAsState()
@@ -1735,6 +1736,10 @@ fun CalmMusic(
                     .firstOrNull()?.responseCode
                 val server = streamsFromServer(viewModel, failedId)
                 val online = isOnline(appContext)
+                if (isRadio(failedId)) {
+                    playbackTrouble = PlaybackTrouble.ofStation(online)
+                    return@registerErrorCallback
+                }
                 val signedIn = settingsManager.subsonicConfig.value != null
                 // A song from a chosen folder: is that folder still there? A card swapped for
                 // another fails deep in Android with an argument error, which on its own would
@@ -1793,18 +1798,25 @@ fun CalmMusic(
                 }
             }
             stallWatch?.cancel()
-            if (server && controller.playWhenReady && controller.playbackState == Player.STATE_BUFFERING) {
+            // The station sounds after all: what was said about it is over.
+            if (controller.isPlaying && playbackTrouble?.aboutStation == true) playbackTrouble = null
+            val radio = isRadio(id)
+            if ((server || radio) && controller.playWhenReady && controller.playbackState == Player.STATE_BUFFERING) {
                 stallWatch = launch {
                     delay(PlaybackTrouble.STALL_MS)
                     val stillId = controller.currentMediaItem?.mediaId
                     if (controller.playWhenReady && controller.playbackState == Player.STATE_BUFFERING &&
-                        stillId == id && id != stalledFor
+                        stillId == id && id != stalledFor && !PlaybackService.reconnecting.value
                     ) {
                         stalledFor = id
-                        playbackTrouble = PlaybackTrouble.stalled(
-                            online = isOnline(appContext),
-                            serverSignedIn = settingsManager.subsonicConfig.value != null,
-                        )
+                        playbackTrouble = if (radio) {
+                            PlaybackTrouble.ofStation(isOnline(appContext))
+                        } else {
+                            PlaybackTrouble.stalled(
+                                online = isOnline(appContext),
+                                serverSignedIn = settingsManager.subsonicConfig.value != null,
+                            )
+                        }
                     }
                 }
             }
@@ -1942,7 +1954,13 @@ fun CalmMusic(
                         openMusicServer()
                     }
                     Trouble.FOLDER_GONE -> troubleFolder?.let(chooseFolderAgain) ?: chooseFolder()
-                    Trouble.NO_INTERNET -> openSystemPage(context, Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                    Trouble.STATION_SILENT -> localMediaController?.let { controller ->
+                        controller.stop()
+                        controller.seekToDefaultPosition()
+                        controller.prepare()
+                        controller.play()
+                    }
+                    Trouble.NO_INTERNET, Trouble.STATION_OFFLINE -> openSystemPage(context, Intent(Settings.ACTION_WIRELESS_SETTINGS))
                     Trouble.NO_FILE_ACCESS -> openSystemPage(
                         context,
                         Intent(
@@ -3213,7 +3231,9 @@ fun CalmMusic(
             NowPlayingScreen(
                 title = names?.songTitle(song.id) ?: song.title,
                 artist = song.artist.ifBlank { if (song.sourceType == "LOCAL_FILE" || song.sourceType == "ONLINE_SEARCH_DOWNLOAD") localFileLabel else "" },
-                album = song.album,
+                // Under a station's name stands the song it says it is playing. A station sent to
+                // a speaker is heard there, and this phone no longer hears what it says.
+                album = if (song.sourceType == "RADIO") stationSong.takeIf { playingOn == null } else song.album,
                 isPlaying = playbackState.isPlaybackPlaying,
                 isLoading = playbackState.isBuffering,
                 currentPosition = playbackState.nowPlayingPositionMs.coerceAtMost(displayDuration),

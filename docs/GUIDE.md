@@ -214,6 +214,10 @@ towns, and postal codes. A postal code is answered with the towns nearest it, wh
 typing one is actually asking. Both lists take a filter as well, because France alone has more
 than eighteen hundred stations.
 
+A list of stations shows each one's format and rate where the directory knows them, so two entries
+of the same station can be told apart. While a station plays, the song it names is shown under its
+name; many stations name none. One that does not answer says so, with **Try again**.
+
 Tap a station to hear it. Hold one to put it in **Favorites**, on the Radio tab under
 the ways in; hold it again while browsing to take it back out. Nothing is written
 down until you hold a row, so a station can be listened to without joining a list. Holding a

@@ -381,7 +381,8 @@ fun NowPlayingScreen(
                         style = MaterialTheme.typography.titleLarge,
                         lineHeight = 29.5.sp,
                         fontWeight = FontWeight.Normal,
-                        maxLines = 1,
+                        // A station's song comes as one line, artist and title together.
+                        maxLines = if (isLive) 2 else 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

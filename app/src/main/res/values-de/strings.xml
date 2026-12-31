@@ -269,6 +269,7 @@
     <!-- Now Playing: shown in place of the seek bar for a radio stream -->
     <string name="player_live">Live</string>
     <string name="player_quality">%1$s · %2$d kbit/s</string>
+    <string name="player_quality_rate">%1$d kbit/s</string>
 
     <!-- Now Playing: transport buttons (spoken descriptions) -->
     <string name="player_previous_song">Vorheriger Titel</string>
@@ -784,6 +785,10 @@
     <string name="trouble_machine">Der Musikdienst hält dieses Telefon für einen Roboter und schickt ihm eine Weile keine Titel. Das geht von selbst vorbei. Versuche es in ein paar Minuten noch einmal. Auf dem Telefon gespeicherte Titel spielen weiterhin.</string>
     <string name="trouble_cant_play_title">Dieser Titel kann nicht abgespielt werden</string>
     <string name="trouble_cant_play">Beim Abspielen ist etwas schiefgegangen. Versuche einen anderen Titel oder diesen später noch einmal.</string>
+    <string name="trouble_station_title">Dieser Sender antwortet nicht</string>
+    <string name="trouble_station">Vielleicht sendet er gerade nicht, oder seine Adresse hat sich geändert.</string>
+    <string name="trouble_station_offline">Ein Sender braucht das Internet, und das Telefon ist nicht verbunden.</string>
+    <string name="trouble_fix_station">Noch einmal versuchen</string>
     <string name="trouble_fix_server">Musikserver</string>
     <string name="trouble_fix_internet">Interneteinstellungen</string>
     <string name="trouble_fix_access">Berechtigungen</string>

@@ -73,4 +73,21 @@ class RejoinTest {
         assertTrue(RejoinBudget.rejoinOnNetwork(RejoinBudget.NETWORK_BACK_WINDOW_MS, 0L))
         assertFalse(RejoinBudget.rejoinOnNetwork(RejoinBudget.NETWORK_BACK_WINDOW_MS + 1, 0L))
     }
+
+    @Test
+    fun aStationNeverHeardIsAskedOnceMoreAndThenSaid() {
+        val budget = com.wanderwildwood.jimeikin.playback.RejoinBudget()
+        budget.newStation()
+        org.junit.Assert.assertEquals(2_000L, budget.next(0L))
+        org.junit.Assert.assertNull(budget.next(5_000L))
+    }
+
+    @Test
+    fun onceHeardAStationGetsItsFullTwoMinutes() {
+        val budget = com.wanderwildwood.jimeikin.playback.RejoinBudget()
+        budget.newStation()
+        budget.playing(0L)
+        val gaps = generateSequence { budget.next(1_000L) }.toList()
+        org.junit.Assert.assertEquals(com.wanderwildwood.jimeikin.playback.RejoinBudget.GAPS_MS, gaps)
+    }
 }

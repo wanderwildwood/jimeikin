@@ -248,6 +248,7 @@
     <!-- Now Playing: shown in place of the seek bar for a radio stream -->
     <string name="player_live">En direct</string>
     <string name="player_quality">%1$s · %2$d kbit/s</string>
+    <string name="player_quality_rate">%1$d kbit/s</string>
     <!-- Now Playing: transport buttons (spoken descriptions) -->
     <string name="player_previous_song">Piste précédente</string>
     <string name="player_next_song">Piste suivante</string>
@@ -723,6 +724,10 @@
     <string name="trouble_machine">Le service de musique prend ce téléphone pour un robot et ne lui envoie plus de pistes pendant un moment. Cela passe tout seul. Réessayez dans quelques minutes. Les pistes enregistrées sur le téléphone se lisent toujours.</string>
     <string name="trouble_cant_play_title">Impossible de lire cette piste</string>
     <string name="trouble_cant_play">Un problème est survenu pendant la lecture. Essayez une autre piste, ou celle-ci plus tard.</string>
+    <string name="trouble_station_title">Cette station ne répond pas</string>
+    <string name="trouble_station">Elle n\'émet peut-être pas en ce moment, ou son adresse a changé.</string>
+    <string name="trouble_station_offline">Une station a besoin d\'internet, et le téléphone n\'est pas connecté.</string>
+    <string name="trouble_fix_station">Réessayer</string>
     <string name="trouble_fix_server">Serveur de musique</string>
     <string name="trouble_fix_internet">Réglages internet</string>
     <string name="trouble_fix_access">Permissions</string>

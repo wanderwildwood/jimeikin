@@ -23,6 +23,7 @@ class RejoinBudget(
 ) {
     private var attempt = 0
     private var playingSince: Long? = null
+    private var neverHeard = false
 
     /**
      * A drop at [now]: how long to wait before asking for the station again, or null when the
@@ -34,6 +35,7 @@ class RejoinBudget(
         val since = playingSince
         if (since != null && now - since >= steadyMs) attempt = 0
         playingSince = null
+        if (neverHeard && attempt >= UNHEARD_TRIES) return null
         val gap = gapsMs.getOrNull(attempt) ?: return null
         attempt++
         return gap
@@ -41,6 +43,7 @@ class RejoinBudget(
 
     /** The station is sounding again. */
     fun playing(now: Long) {
+        neverHeard = false
         if (playingSince == null) playingSince = now
     }
 
@@ -50,6 +53,15 @@ class RejoinBudget(
         playingSince = null
     }
 
+    /**
+     * A station just chosen, and not heard yet. One that does not answer now is most likely off
+     * the air, so it is asked once more and then said, not after two minutes of waiting.
+     */
+    fun newStation() {
+        reset()
+        neverHeard = true
+    }
+
     val attempts: Int get() = attempt
 
     companion object {
@@ -57,6 +69,9 @@ class RejoinBudget(
         val GAPS_MS = listOf(2_000L, 4_000L, 8_000L, 15_000L, 30_000L, 30_000L, 30_000L)
 
         const val STEADY_MS = 30_000L
+
+        /** How often a station that has not been heard yet is asked for again. */
+        const val UNHEARD_TRIES = 1
 
         /**
          * How long after giving up a returning network still brings the station back. Longer,

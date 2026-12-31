@@ -26,6 +26,8 @@ private fun Trouble.title(): Int = when (this) {
     Trouble.NO_FILE_ACCESS -> R.string.trouble_no_access_title
     Trouble.STILL_LOADING -> R.string.trouble_still_loading_title
     Trouble.TAKEN_FOR_MACHINE -> R.string.trouble_machine_title
+    Trouble.STATION_SILENT -> R.string.trouble_station_title
+    Trouble.STATION_OFFLINE -> R.string.trouble_no_internet_title
     Trouble.CANT_PLAY -> R.string.trouble_cant_play_title
 }
 
@@ -39,13 +41,16 @@ private fun Trouble.body(): Int = when (this) {
     Trouble.NO_FILE_ACCESS -> R.string.trouble_no_access
     Trouble.STILL_LOADING -> R.string.trouble_still_loading
     Trouble.TAKEN_FOR_MACHINE -> R.string.trouble_machine
+    Trouble.STATION_SILENT -> R.string.trouble_station
+    Trouble.STATION_OFFLINE -> R.string.trouble_station_offline
     Trouble.CANT_PLAY -> R.string.trouble_cant_play
 }
 
 /** The button that puts it right, where there is somewhere to go. */
 private fun Trouble.fix(): Int? = when (this) {
     Trouble.SERVER_SIGNED_OUT, Trouble.SERVER_REFUSED, Trouble.SERVER_UNREACHABLE -> R.string.trouble_fix_server
-    Trouble.NO_INTERNET -> R.string.trouble_fix_internet
+    Trouble.NO_INTERNET, Trouble.STATION_OFFLINE -> R.string.trouble_fix_internet
+    Trouble.STATION_SILENT -> R.string.trouble_fix_station
     Trouble.NO_FILE_ACCESS -> R.string.trouble_fix_access
     Trouble.FOLDER_GONE -> R.string.trouble_fix_folder
     else -> null

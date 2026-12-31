@@ -441,6 +441,7 @@ fun RadioScreen(
 private fun StationRow(
     title: String,
     subtitle: String?,
+    quality: String? = null,
     isFavourite: Boolean,
     onPlay: () -> Unit,
     onToggleFavourite: () -> Unit,
@@ -453,6 +454,7 @@ private fun StationRow(
     ) {
         TextMMD(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         if (subtitle != null) TextMMD(subtitle, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        if (quality != null) TextMMD(quality, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         TextMMD(
             text = if (isFavourite) stringResource(R.string.player_radio_favorite_hold_to_remove) else stringResource(R.string.player_radio_hold_to_add),
             style = MaterialTheme.typography.labelSmall,
@@ -555,6 +557,7 @@ private fun ChannelList(
             StationRow(
                 title = channel.title,
                 subtitle = if (showWhere) channel.where() else null,
+                quality = channel.quality(),
                 isFavourite = channel.id in keptIds,
                 onPlay = { onPlay(channel) },
                 onToggleFavourite = { onToggleFavourite(channel) },
@@ -562,6 +565,18 @@ private fun ChannelList(
             if (index != channels.lastIndex || onMore != null) DottedRule(start = 0.dp)
         }
         if (onMore != null) item { MoreStationsRow(loadingMore, onMore) }
+    }
+}
+
+/** What tells two entries of one station apart: "MP3 · 128 kbps", or null when the directory does not say. */
+@Composable
+private fun RadioChannel.quality(): String? {
+    val format = format
+    val kbps = kbps
+    return when {
+        format != null && kbps != null -> stringResource(R.string.player_quality, format, kbps)
+        kbps != null -> stringResource(R.string.player_quality_rate, kbps)
+        else -> format
     }
 }
 
@@ -1078,6 +1093,7 @@ private fun RadioSearch(
                         .filter { it.isNotBlank() }
                         .joinToString(" • ")
                         .ifBlank { stringResource(R.string.player_radio_somewhere) },
+                    quality = channel.quality(),
                     isFavourite = channel.id in keptIds,
                     onPlay = { onPlay(channel) },
                     onToggleFavourite = { onToggleFavourite(channel) },
