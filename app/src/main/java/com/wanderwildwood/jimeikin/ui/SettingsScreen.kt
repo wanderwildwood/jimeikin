@@ -1,5 +1,8 @@
 package com.wanderwildwood.jimeikin.ui
 
+import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
+import androidx.activity.compose.BackHandler
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
@@ -58,11 +61,8 @@ import com.mudita.mmd.components.text.TextMMD
 import com.wanderwildwood.jimeikin.R
 
 /**
- * One flat screen. It used to be three tabs holding one, three and five controls between
- * them, each control wrapped in a paragraph explaining itself; a screen with this little on
- * it does not need doors, and a label that needs a paragraph is the wrong label.
- *
- * Rows that only adjust come first, and the two that take something away come last.
+ * A short first page of rows, each opening a page of its own ([SettingsPage]) or a screen
+ * (Sound, Music server). Backup, which holds what takes something away, comes last.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -176,453 +176,471 @@ fun SettingsScreen(
     val glanceHere = remember { context.packageManager.getLaunchIntentForPackage(com.wanderwildwood.jimeikin.glance.GlanceProvider.READER) != null }
     val glanceSettings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
     var playingOnLockScreen by remember { mutableStateOf(glanceSettings.getPlayingOnLockScreenSync()) }
-    PagedColumn(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Top,
-    ) {
-        run {
-            if (localFolders.isEmpty()) {
-                item {
-                    TextMMD(
-                        text = stringResource(R.string.settings_no_folders),
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                }
-            } else {
-                items(localFolders) { folder ->
-                    FolderRow(
-                        path = musicFolderName(folder),
-                        unreadable = folder in unreadableFolders,
-                        onRemove = { onRemoveFolderClick(folder) },
-                        onChooseAgain = { onChooseFolderAgainClick(folder) },
-                    )
-                }
-            }
+    // What the scan is doing, said in words. A bar that moves is a smear on this
+    // panel, and the percentage was drawn twice - once as a slider nobody could
+    // move, once as a number underneath it.
+    val scanLine = when {
+        isIngestingLocal ->
+            context.getString(R.string.settings_scan_adding, (localIngestProgress * 100f).toInt().coerceIn(0, 100))
+        // Until the folders have been walked the app does not know how many songs
+        // there are, so it does not know what fraction of them it has read. It used
+        // to say 0% for the whole of that, which on a large card reads as stuck.
+        isRescanningLocal && localScanProgress <= 0f ->
+            context.getString(R.string.settings_scan_looking)
+        isRescanningLocal ->
+            context.getString(R.string.settings_scan_reading, (localScanProgress * 100f).toInt().coerceIn(0, 100))
+        else -> null
+    }
 
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    ButtonMMD(
-                        onClick = onAddFolderClick,
-                        modifier = Modifier.weight(1f),
-                    ) { TextMMD(text = stringResource(R.string.settings_add_folder), style = MaterialTheme.typography.titleSmall) }
+    // The page showing; null is the first. Kept across rotation, process death and a visit to
+    // Sound, Music server or Downloads.
+    var page by rememberSaveable { mutableStateOf(SettingsBar.requested) }
+    LaunchedEffect(SettingsBar.requested) {
+        SettingsBar.requested?.let {
+            page = it
+            SettingsBar.requested = null
+        }
+    }
+    // Ahead of the rows, so an armed row's own Back is answered first.
+    BackHandler(enabled = page != null) { page = null }
+    ShowInSettingsBar(page, onBack = { page = null })
 
-                    if (localFolders.isNotEmpty()) {
-                        // Never faded: while a scan runs the line below says so, and a press waits.
-                        OutlinedButtonMMD(
-                            onClick = { if (!isRescanningLocal && !isIngestingLocal) onRescanLocalMusicClick() },
-                            modifier = Modifier.weight(1f),
-                        ) { TextMMD(text = stringResource(R.string.settings_rescan_folders), style = MaterialTheme.typography.titleSmall) }
+    val rules = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+    val serverConfig by rules.subsonicConfig.collectAsState()
+    val keepingFavorites by rules.keepServerFavorites.collectAsState()
+    val keepingPlaylists by rules.keepServerPlaylists.collectAsState()
+    val keepingRecent by rules.keepRecent.collectAsState()
+    // With no server and no rule on, the Downloads page would hold one row: go straight there.
+    val hasDownloadRules = serverConfig != null || keepingFavorites || keepingPlaylists || keepingRecent
+
+    val foldersValue = when {
+        scanLine != null -> scanLine
+        localFolders.any { it in unreadableFolders } -> stringResource(R.string.settings_folder_unreadable_row)
+        localFolders.isEmpty() -> stringResource(R.string.settings_no_folders)
+        else -> pluralStringResource(R.plurals.settings_folders_count, localFolders.size, localFolders.size)
+    }
+    val soundValue = soundSummary()
+    val online = onlineSettingsRow(onlineConnected)
+
+    // A list of its own for each page, so one does not open part-way down.
+    key(page) {
+        PagedColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.Top,
+        ) {
+            when (page) {
+                null -> {
+                    settingsDoor({ stringResource(R.string.settings_page_folders) }, { page = SettingsPage.FOLDERS }, foldersValue)
+                    if (soundValue != null) {
+                        settingsDoor({ stringResource(R.string.settings_sound) }, onNavigateToSoundClick, soundValue)
                     }
-                }
-            }
-
-            // What the scan is doing, said in words. A bar that moves is a smear on this
-            // panel, and the percentage was drawn twice - once as a slider nobody could
-            // move, once as a number underneath it.
-            val scanLine = when {
-                isIngestingLocal ->
-                    context.getString(R.string.settings_scan_adding, (localIngestProgress * 100f).toInt().coerceIn(0, 100))
-                // Until the folders have been walked the app does not know how many songs
-                // there are, so it does not know what fraction of them it has read. It used
-                // to say 0% for the whole of that, which on a large card reads as stuck.
-                isRescanningLocal && localScanProgress <= 0f ->
-                    context.getString(R.string.settings_scan_looking)
-                isRescanningLocal ->
-                    context.getString(R.string.settings_scan_reading, (localScanProgress * 100f).toInt().coerceIn(0, 100))
-                else -> null
-            }
-            if (scanLine != null) {
-                item {
-                    TextMMD(
-                        text = scanLine,
-                        style = MaterialTheme.typography.labelSmall,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    settingsDoor({ stringResource(R.string.settings_music_server) }, onNavigateToMusicServerClick, musicServerSummary)
+                    if (online != null) {
+                        settingsDoor({ online.first }, { page = SettingsPage.ONLINE }, online.second)
+                    }
+                    settingsDoor(
+                        { stringResource(R.string.settings_downloads) },
+                        { if (hasDownloadRules) page = SettingsPage.DOWNLOADS else onNavigateToDownloadsClick() },
                     )
+                    settingsDoor({ stringResource(R.string.settings_page_playback) }, { page = SettingsPage.PLAYBACK })
+                    if (DarkMode.ownSwitch(context)) item {
+                        SwitchRow(
+                            label = stringResource(R.string.settings_dark),
+                            checked = DarkMode.on,
+                            onCheckedChange = { DarkMode.set(context, it) },
+                        )
+                    }
+                    settingsDoor({ stringResource(R.string.settings_page_backup) }, { page = SettingsPage.BACKUP })
                 }
-            }
 
-            if (scanLine == null && localScanTotalDiscovered != null) {
-                item {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    ) {
-                        TextMMD(
-                            text = localScanIndexedNewOrUpdated
-                                ?.takeIf { it > 0 }
-                                ?.let {
-                                    pluralStringResource(
-                                        R.plurals.settings_scan_found_new_or_changed,
-                                        localScanTotalDiscovered,
-                                        localScanTotalDiscovered,
-                                        it,
+                SettingsPage.FOLDERS -> {
+                    if (localFolders.isEmpty()) {
+                        item {
+                            TextMMD(
+                                text = stringResource(R.string.settings_no_folders),
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    } else {
+                        items(localFolders) { folder ->
+                            FolderRow(
+                                path = musicFolderName(folder),
+                                unreadable = folder in unreadableFolders,
+                                onRemove = { onRemoveFolderClick(folder) },
+                                onChooseAgain = { onChooseFolderAgainClick(folder) },
+                            )
+                        }
+                    }
+
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ButtonMMD(
+                                onClick = onAddFolderClick,
+                                modifier = Modifier.weight(1f),
+                            ) { TextMMD(text = stringResource(R.string.settings_add_folder), style = MaterialTheme.typography.titleSmall) }
+
+                            if (localFolders.isNotEmpty()) {
+                                // Never faded: while a scan runs the line below says so, and a press waits.
+                                OutlinedButtonMMD(
+                                    onClick = { if (!isRescanningLocal && !isIngestingLocal) onRescanLocalMusicClick() },
+                                    modifier = Modifier.weight(1f),
+                                ) { TextMMD(text = stringResource(R.string.settings_rescan_folders), style = MaterialTheme.typography.titleSmall) }
+                            }
+                        }
+                    }
+
+                    if (scanLine != null) {
+                        item {
+                            TextMMD(
+                                text = scanLine,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
+                    }
+
+                    if (scanLine == null && localScanTotalDiscovered != null) {
+                        item {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                TextMMD(
+                                    text = localScanIndexedNewOrUpdated
+                                        ?.takeIf { it > 0 }
+                                        ?.let {
+                                            pluralStringResource(
+                                                R.plurals.settings_scan_found_new_or_changed,
+                                                localScanTotalDiscovered,
+                                                localScanTotalDiscovered,
+                                                it,
+                                            )
+                                        }
+                                        ?: pluralStringResource(
+                                            R.plurals.settings_scan_found,
+                                            localScanTotalDiscovered,
+                                            localScanTotalDiscovered,
+                                        ),
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                                if (localScanDeletedMissing != null && localScanDeletedMissing > 0) {
+                                    TextMMD(
+                                        text = pluralStringResource(
+                                            R.plurals.settings_scan_removed_missing,
+                                            localScanDeletedMissing,
+                                            localScanDeletedMissing,
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
                                     )
                                 }
-                                ?: pluralStringResource(
-                                    R.plurals.settings_scan_found,
-                                    localScanTotalDiscovered,
-                                    localScanTotalDiscovered,
-                                ),
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                        if (localScanDeletedMissing != null && localScanDeletedMissing > 0) {
-                            TextMMD(
-                                text = pluralStringResource(
-                                    R.plurals.settings_scan_removed_missing,
-                                    localScanDeletedMissing,
-                                    localScanDeletedMissing,
-                                ),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                        }
-                        if (localScanUnreadableFolders != null && localScanUnreadableFolders > 0) {
-                            TextMMD(
-                                text = if (localScanUnreadableFolders == 1) {
-                                    stringResource(R.string.settings_scan_one_folder_unreadable)
-                                } else {
-                                    pluralStringResource(
-                                        R.plurals.settings_scan_folders_unreadable,
-                                        localScanUnreadableFolders,
-                                        localScanUnreadableFolders,
+                                if (localScanUnreadableFolders != null && localScanUnreadableFolders > 0) {
+                                    TextMMD(
+                                        text = if (localScanUnreadableFolders == 1) {
+                                            stringResource(R.string.settings_scan_one_folder_unreadable)
+                                        } else {
+                                            pluralStringResource(
+                                                R.plurals.settings_scan_folders_unreadable,
+                                                localScanUnreadableFolders,
+                                                localScanUnreadableFolders,
+                                            )
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
                                     )
+                                }
+                            }
+                        }
+                    }
+
+                    // Room, not a rule, between the folders and the switches.
+                    item { Spacer(Modifier.height(16.dp)) }
+
+                    item {
+                        // The scan makes the playlists or takes them away, so the switch waits for one under way.
+                        val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+                        val foldersAsPlaylists by settings.foldersAsPlaylists.collectAsState()
+                        SwitchRow(
+                            label = stringResource(R.string.settings_folders_as_playlists),
+                            checked = foldersAsPlaylists,
+                            onCheckedChange = { on ->
+                                if (!isRescanningLocal && !isIngestingLocal) {
+                                    settings.setFoldersAsPlaylists(on)
+                                    onRescanLocalMusicClick()
+                                }
+                            },
+                            note = stringResource(R.string.settings_folders_as_playlists_note),
+                        )
+                    }
+
+                    // Album details from MusicBrainz, in the edition that has the lookup (src/full).
+                    albumDetailsSwitch(onRescan = onRescanLocalMusicClick)
+                }
+
+                SettingsPage.DOWNLOADS -> {
+                    settingsDoor({ stringResource(R.string.settings_download_list) }, onNavigateToDownloadsClick)
+
+                    // Only for a server that keeps stars the way Subsonic does; a switch already on stays,
+                    // so it can be turned off.
+                    item {
+                        val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+                        val keepFavorites by settings.keepServerFavorites.collectAsState()
+                        val config by settings.subsonicConfig.collectAsState()
+                        if (keepFavorites || config?.kind == com.wanderwildwood.jimeikin.data.ServerKind.SUBSONIC) {
+                            SwitchRow(
+                                label = stringResource(R.string.settings_keep_favorites),
+                                checked = keepFavorites,
+                                onCheckedChange = { on ->
+                                    settings.setKeepServerFavorites(on)
+                                    if (on) onKeepRuleOn()
                                 },
-                                style = MaterialTheme.typography.labelSmall,
+                                note = stringResource(R.string.settings_keep_favorites_note),
+                            )
+                        }
+                    }
+
+                    // Any server the library reader brings playlists over from; a switch already on stays,
+                    // so it can be turned off after the server is forgotten.
+                    item {
+                        val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+                        val keepPlaylists by settings.keepServerPlaylists.collectAsState()
+                        val config by settings.subsonicConfig.collectAsState()
+                        if (keepPlaylists || config != null) {
+                            SwitchRow(
+                                label = stringResource(R.string.settings_keep_playlists),
+                                checked = keepPlaylists,
+                                onCheckedChange = { on ->
+                                    settings.setKeepServerPlaylists(on)
+                                    if (on) onKeepRuleOn()
+                                },
+                                note = stringResource(R.string.settings_keep_playlists_note),
+                            )
+                        }
+                    }
+
+                    // Any server; a switch already on stays, so it can be turned off.
+                    item {
+                        val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+                        val keepRecent by settings.keepRecent.collectAsState()
+                        val config by settings.subsonicConfig.collectAsState()
+                        if (keepRecent || config != null) {
+                            SwitchRow(
+                                label = stringResource(R.string.settings_keep_recent),
+                                checked = keepRecent,
+                                onCheckedChange = { on -> settings.setKeepRecent(on) },
+                                note = stringResource(R.string.settings_keep_recent_note),
+                            )
+                        }
+                    }
+
+                    // How many, only while it is on; a tap steps to the next number, like Streaming quality.
+                    item {
+                        val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+                        val keepRecent by settings.keepRecent.collectAsState()
+                        val keepRecentCount by settings.keepRecentCount.collectAsState()
+                        if (keepRecent) {
+                            ValueRow(
+                                label = stringResource(R.string.settings_keep_recent_count),
+                                value = stringResource(R.string.settings_keep_recent_count_value, keepRecentCount),
+                                onClick = {
+                                    settings.setKeepRecentCount(com.wanderwildwood.jimeikin.data.RecentKeep.nextCount(keepRecentCount))
+                                },
+                                enabled = true,
                             )
                         }
                     }
                 }
-            }
-        }
 
-        // Room, not a rule, between the folders and the switches.
-        item { Spacer(Modifier.height(16.dp)) }
-
-        item {
-            // The scan makes the playlists or takes them away, so the switch waits for one under way.
-            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
-            val foldersAsPlaylists by settings.foldersAsPlaylists.collectAsState()
-            SwitchRow(
-                label = stringResource(R.string.settings_folders_as_playlists),
-                checked = foldersAsPlaylists,
-                onCheckedChange = { on ->
-                    if (!isRescanningLocal && !isIngestingLocal) {
-                        settings.setFoldersAsPlaylists(on)
-                        onRescanLocalMusicClick()
+                SettingsPage.PLAYBACK -> {
+                    item {
+                        // Read and written here, as the Glance switch is: only the playback service follows
+                        // it, and it asks at each press. A tap steps to the other choice.
+                        val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+                        var skipMode by remember { mutableStateOf(settings.getSkipButtonModeSync()) }
+                        ValueRow(
+                            label = stringResource(R.string.settings_skip_buttons),
+                            value = stringResource(
+                                when (skipMode) {
+                                    com.wanderwildwood.jimeikin.playback.SkipButtonMode.SONGS -> R.string.settings_skip_buttons_songs
+                                    com.wanderwildwood.jimeikin.playback.SkipButtonMode.SEEK -> R.string.settings_skip_buttons_seek
+                                },
+                            ),
+                            onClick = {
+                                val next = when (skipMode) {
+                                    com.wanderwildwood.jimeikin.playback.SkipButtonMode.SONGS -> com.wanderwildwood.jimeikin.playback.SkipButtonMode.SEEK
+                                    com.wanderwildwood.jimeikin.playback.SkipButtonMode.SEEK -> com.wanderwildwood.jimeikin.playback.SkipButtonMode.SONGS
+                                }
+                                skipMode = next
+                                settings.setSkipButtonMode(next)
+                            },
+                            enabled = true,
+                        )
                     }
-                },
-                note = stringResource(R.string.settings_folders_as_playlists_note),
-            )
-        }
 
-        // Album details from MusicBrainz, in the edition that has the lookup (src/full).
-        albumDetailsSwitch(onRescan = onRescanLocalMusicClick)
-
-        if (DarkMode.ownSwitch(context)) item {
-            SwitchRow(
-                label = stringResource(R.string.settings_dark),
-                checked = DarkMode.on,
-                onCheckedChange = { DarkMode.set(context, it) },
-            )
-        }
-
-        if (glanceHere || playingOnLockScreen) item {
-            // Glance asks for the switch each time it draws.
-            SwitchRow(
-                label = stringResource(R.string.settings_playing_on_lock_screen),
-                checked = playingOnLockScreen,
-                onCheckedChange = { on ->
-                    playingOnLockScreen = on
-                    glanceSettings.setPlayingOnLockScreen(on)
-                    com.wanderwildwood.jimeikin.glance.GlanceProvider.changed(context)
-                },
-            )
-        }
-
-        item {
-            // Read and written here, as the Glance switch is: only the playback service follows
-            // it, and it asks at each press. A tap steps to the other choice.
-            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
-            var skipMode by remember { mutableStateOf(settings.getSkipButtonModeSync()) }
-            ValueRow(
-                label = stringResource(R.string.settings_skip_buttons),
-                value = stringResource(
-                    when (skipMode) {
-                        com.wanderwildwood.jimeikin.playback.SkipButtonMode.SONGS -> R.string.settings_skip_buttons_songs
-                        com.wanderwildwood.jimeikin.playback.SkipButtonMode.SEEK -> R.string.settings_skip_buttons_seek
-                    },
-                ),
-                onClick = {
-                    val next = when (skipMode) {
-                        com.wanderwildwood.jimeikin.playback.SkipButtonMode.SONGS -> com.wanderwildwood.jimeikin.playback.SkipButtonMode.SEEK
-                        com.wanderwildwood.jimeikin.playback.SkipButtonMode.SEEK -> com.wanderwildwood.jimeikin.playback.SkipButtonMode.SONGS
+                    if (stopsApps) item {
+                        ValueRow(
+                            label = stringResource(R.string.settings_background_playback),
+                            value = if (hasBatteryOptimizationExemption) {
+                                stringResource(R.string.settings_background_playback_allowed)
+                            } else {
+                                stringResource(R.string.settings_background_playback_not_allowed)
+                            },
+                            onClick = onRequestBatteryOptimizationExemption,
+                            enabled = !hasBatteryOptimizationExemption,
+                        )
                     }
-                    skipMode = next
-                    settings.setSkipButtonMode(next)
-                },
-                enabled = true,
-            )
-        }
 
-        item {
-            soundSummary()?.let { summary ->
-                ValueRow(
-                    label = stringResource(R.string.settings_sound),
-                    value = summary,
-                    onClick = onNavigateToSoundClick,
-                    enabled = true,
-                )
-            }
-        }
-
-        if (stopsApps) item {
-            ValueRow(
-                label = stringResource(R.string.settings_background_playback),
-                value = if (hasBatteryOptimizationExemption) {
-                    stringResource(R.string.settings_background_playback_allowed)
-                } else {
-                    stringResource(R.string.settings_background_playback_not_allowed)
-                },
-                onClick = onRequestBatteryOptimizationExemption,
-                enabled = !hasBatteryOptimizationExemption,
-            )
-        }
-
-        if (lockScreenRow) item {
-            // Off until the reader turns the service on in Android's own settings, which is
-            // the only place it can be turned on; this row says which it is and goes there.
-            val context = LocalContext.current
-            val lifecycleOwner = LocalLifecycleOwner.current
-            var lockScreenControlsOn by remember { mutableStateOf(LockScreenControls.isEnabled(context)) }
-            // Asked for and still off on the way back: on Android 13+ that is restricted settings.
-            var asked by rememberSaveable { mutableStateOf(false) }
-            var restricted by remember { mutableStateOf(false) }
-            DisposableEffect(lifecycleOwner) {
-                val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        lockScreenControlsOn = LockScreenControls.isEnabled(context)
-                        restricted = RestrictedSettings.blocked(context)
+                    if (lockScreenRow) item {
+                        // Off until the reader turns the service on in Android's own settings, which is
+                        // the only place it can be turned on; this row says which it is and goes there.
+                        val context = LocalContext.current
+                        val lifecycleOwner = LocalLifecycleOwner.current
+                        var lockScreenControlsOn by remember { mutableStateOf(LockScreenControls.isEnabled(context)) }
+                        // Asked for and still off on the way back: on Android 13+ that is restricted settings.
+                        var asked by rememberSaveable { mutableStateOf(false) }
+                        var restricted by remember { mutableStateOf(false) }
+                        DisposableEffect(lifecycleOwner) {
+                            val observer = LifecycleEventObserver { _, event ->
+                                if (event == Lifecycle.Event.ON_RESUME) {
+                                    lockScreenControlsOn = LockScreenControls.isEnabled(context)
+                                    restricted = RestrictedSettings.blocked(context)
+                                }
+                            }
+                            lifecycleOwner.lifecycle.addObserver(observer)
+                            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                        }
+                        Column {
+                            ValueRow(
+                                label = stringResource(R.string.settings_lockscreen_controls),
+                                value = when {
+                                    systemPlayer -> stringResource(R.string.settings_lockscreen_controls_system)
+                                    lockScreenControlsOn -> stringResource(R.string.settings_lockscreen_controls_on)
+                                    else -> stringResource(R.string.settings_lockscreen_controls_off)
+                                },
+                                onClick = {
+                                    asked = true
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                        )
+                                    }
+                                },
+                                enabled = true,
+                            )
+                            if (asked && !lockScreenControlsOn && restricted) RestrictedHint(Modifier.padding(horizontal = 16.dp))
+                        }
                     }
-                }
-                lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-            }
-            Column {
-                ValueRow(
-                    label = stringResource(R.string.settings_lockscreen_controls),
-                    value = when {
-                        systemPlayer -> stringResource(R.string.settings_lockscreen_controls_system)
-                        lockScreenControlsOn -> stringResource(R.string.settings_lockscreen_controls_on)
-                        else -> stringResource(R.string.settings_lockscreen_controls_off)
-                    },
-                    onClick = {
-                        asked = true
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+
+                    if (glanceHere || playingOnLockScreen) item {
+                        // Glance asks for the switch each time it draws.
+                        SwitchRow(
+                            label = stringResource(R.string.settings_playing_on_lock_screen),
+                            checked = playingOnLockScreen,
+                            onCheckedChange = { on ->
+                                playingOnLockScreen = on
+                                glanceSettings.setPlayingOnLockScreen(on)
+                                com.wanderwildwood.jimeikin.glance.GlanceProvider.changed(context)
+                            },
+                        )
+                    }
+
+                    // Each tap steps to the next ceiling, the value shown under the name like every row
+                    // here: one repaint per change and no dialog. Only there while a server is.
+                    if (isMusicServerConnected) {
+                        item {
+                            val index = SERVER_QUALITY_STEPS.indexOf(serverMaxBitrateKbps).coerceAtLeast(0)
+                            ValueRow(
+                                label = stringResource(R.string.library_server_quality),
+                                value = serverMaxBitrateKbps
+                                    ?.let { stringResource(R.string.library_server_quality_capped, it) }
+                                    ?: stringResource(R.string.library_server_quality_original),
+                                onClick = { onServerMaxBitrateChange(SERVER_QUALITY_STEPS[(index + 1) % SERVER_QUALITY_STEPS.size]) },
+                                enabled = true,
                             )
                         }
-                    },
-                    enabled = true,
-                )
-                if (asked && !lockScreenControlsOn && restricted) RestrictedHint(Modifier.padding(horizontal = 16.dp))
-            }
-        }
-
-        item {
-            // A filter on the library pages, for a reader away from a server that cannot be
-            // reached: written to the settings, which the library follows (KeptOnPhone).
-            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
-            val onPhoneOnly by settings.onPhoneOnly.collectAsState()
-            SwitchRow(
-                label = stringResource(R.string.settings_on_phone_only),
-                checked = onPhoneOnly,
-                onCheckedChange = { settings.setOnPhoneOnly(it) },
-                note = stringResource(R.string.settings_on_phone_only_note),
-            )
-        }
-
-        item {
-            // How the Artists list sorts; the names themselves are shown as written.
-            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
-            val ignoreThe by settings.artistsIgnoreThe.collectAsState()
-            SwitchRow(
-                label = stringResource(R.string.settings_artists_ignore_the),
-                checked = ignoreThe,
-                onCheckedChange = { settings.setArtistsIgnoreThe(it) },
-                note = stringResource(R.string.settings_artists_ignore_the_note),
-            )
-        }
-
-        item {
-            // Downloads is transient status about streaming rather than a place of its own;
-            // it used to cost a row on a screen that existed only to hold three doors. The
-            // label carries itself, so it gets no second line.
-            LinkRow(label = stringResource(R.string.settings_downloads), onClick = onNavigateToDownloadsClick)
-        }
-
-        item {
-            ValueRow(
-                label = stringResource(R.string.settings_music_server),
-                value = musicServerSummary,
-                onClick = onNavigateToMusicServerClick,
-                enabled = true,
-            )
-        }
-
-        // Each tap steps to the next ceiling, the value shown under the name like every row
-        // here: one repaint per change and no dialog. Only there while a server is.
-        if (isMusicServerConnected) {
-            item {
-                val index = SERVER_QUALITY_STEPS.indexOf(serverMaxBitrateKbps).coerceAtLeast(0)
-                ValueRow(
-                    label = stringResource(R.string.library_server_quality),
-                    value = serverMaxBitrateKbps
-                        ?.let { stringResource(R.string.library_server_quality_capped, it) }
-                        ?: stringResource(R.string.library_server_quality_original),
-                    onClick = { onServerMaxBitrateChange(SERVER_QUALITY_STEPS[(index + 1) % SERVER_QUALITY_STEPS.size]) },
-                    enabled = true,
-                )
-            }
-        }
-
-        // Only for a server that keeps stars the way Subsonic does; a switch already on stays,
-        // so it can be turned off.
-        item {
-            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
-            val keepFavorites by settings.keepServerFavorites.collectAsState()
-            val config by settings.subsonicConfig.collectAsState()
-            if (keepFavorites || config?.kind == com.wanderwildwood.jimeikin.data.ServerKind.SUBSONIC) {
-                SwitchRow(
-                    label = stringResource(R.string.settings_keep_favorites),
-                    checked = keepFavorites,
-                    onCheckedChange = { on ->
-                        settings.setKeepServerFavorites(on)
-                        if (on) onKeepRuleOn()
-                    },
-                    note = stringResource(R.string.settings_keep_favorites_note),
-                )
-            }
-        }
-
-        // Any server the library reader brings playlists over from; a switch already on stays,
-        // so it can be turned off after the server is forgotten.
-        item {
-            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
-            val keepPlaylists by settings.keepServerPlaylists.collectAsState()
-            val config by settings.subsonicConfig.collectAsState()
-            if (keepPlaylists || config != null) {
-                SwitchRow(
-                    label = stringResource(R.string.settings_keep_playlists),
-                    checked = keepPlaylists,
-                    onCheckedChange = { on ->
-                        settings.setKeepServerPlaylists(on)
-                        if (on) onKeepRuleOn()
-                    },
-                    note = stringResource(R.string.settings_keep_playlists_note),
-                )
-            }
-        }
-
-        // Any server; a switch already on stays, so it can be turned off.
-        item {
-            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
-            val keepRecent by settings.keepRecent.collectAsState()
-            val config by settings.subsonicConfig.collectAsState()
-            if (keepRecent || config != null) {
-                SwitchRow(
-                    label = stringResource(R.string.settings_keep_recent),
-                    checked = keepRecent,
-                    onCheckedChange = { on -> settings.setKeepRecent(on) },
-                    note = stringResource(R.string.settings_keep_recent_note),
-                )
-            }
-        }
-
-        // How many, only while it is on; a tap steps to the next number, like Streaming quality.
-        item {
-            val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
-            val keepRecent by settings.keepRecent.collectAsState()
-            val keepRecentCount by settings.keepRecentCount.collectAsState()
-            if (keepRecent) {
-                ValueRow(
-                    label = stringResource(R.string.settings_keep_recent_count),
-                    value = stringResource(R.string.settings_keep_recent_count_value, keepRecentCount),
-                    onClick = {
-                        settings.setKeepRecentCount(com.wanderwildwood.jimeikin.data.RecentKeep.nextCount(keepRecentCount))
-                    },
-                    enabled = true,
-                )
-            }
-        }
-
-        item {
-            ValueRow(
-                label = stringResource(R.string.settings_save_backup),
-                value = stringResource(R.string.settings_save_backup_note),
-                onClick = { runCatching { saveBackup.launch("music-box-backup-${java.time.LocalDate.now()}.json") } },
-                enabled = true,
-            )
-        }
-
-        item {
-            ArmedRow(
-                label = stringResource(R.string.settings_restore),
-                armedLabel = stringResource(R.string.settings_restore_armed),
-                onConfirm = {
-                    runCatching { restoreBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
-                },
-            )
-        }
-
-        item {
-            ValueRow(
-                label = stringResource(R.string.settings_stations_save),
-                value = stringResource(R.string.settings_stations_save_note),
-                onClick = { runCatching { saveStations.launch("stations.m3u") } },
-                enabled = true,
-            )
-        }
-
-        item {
-            ValueRow(
-                label = stringResource(R.string.settings_stations_open),
-                value = stringResource(R.string.settings_stations_open_note),
-                onClick = {
-                    runCatching {
-                        openStations.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream"))
                     }
-                },
-                enabled = true,
-            )
-        }
 
-        // The catalogue's own section, under its heading, in the edition that has one (src/full).
-        onlineSection(onlineConnected, onOpenOnlineAccountClick)
+                    item {
+                        // A filter on the library pages, for a reader away from a server that cannot be
+                        // reached: written to the settings, which the library follows (KeptOnPhone).
+                        val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+                        val onPhoneOnly by settings.onPhoneOnly.collectAsState()
+                        SwitchRow(
+                            label = stringResource(R.string.settings_on_phone_only),
+                            checked = onPhoneOnly,
+                            onCheckedChange = { settings.setOnPhoneOnly(it) },
+                            note = stringResource(R.string.settings_on_phone_only_note),
+                        )
+                    }
+
+                    item {
+                        // How the Artists list sorts; the names themselves are shown as written.
+                        val settings = (context.applicationContext as com.wanderwildwood.jimeikin.CalmMusic).settingsManager
+                        val ignoreThe by settings.artistsIgnoreThe.collectAsState()
+                        SwitchRow(
+                            label = stringResource(R.string.settings_artists_ignore_the),
+                            checked = ignoreThe,
+                            onCheckedChange = { settings.setArtistsIgnoreThe(it) },
+                            note = stringResource(R.string.settings_artists_ignore_the_note),
+                        )
+                    }
+                }
+
+                // The catalogue's own page, in the edition that has one (src/full).
+                SettingsPage.ONLINE -> onlineSection(onlineConnected, onOpenOnlineAccountClick)
+
+                SettingsPage.BACKUP -> {
+                    item {
+                        ValueRow(
+                            label = stringResource(R.string.settings_save_backup),
+                            value = stringResource(R.string.settings_save_backup_note),
+                            onClick = { runCatching { saveBackup.launch("music-box-backup-${java.time.LocalDate.now()}.json") } },
+                            enabled = true,
+                        )
+                    }
+
+                    item {
+                        ArmedRow(
+                            label = stringResource(R.string.settings_restore),
+                            armedLabel = stringResource(R.string.settings_restore_armed),
+                            onConfirm = {
+                                runCatching { restoreBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+                            },
+                        )
+                    }
+
+                    item {
+                        ValueRow(
+                            label = stringResource(R.string.settings_stations_save),
+                            value = stringResource(R.string.settings_stations_save_note),
+                            onClick = { runCatching { saveStations.launch("stations.m3u") } },
+                            enabled = true,
+                        )
+                    }
+
+                    item {
+                        ValueRow(
+                            label = stringResource(R.string.settings_stations_open),
+                            value = stringResource(R.string.settings_stations_open_note),
+                            onClick = {
+                                runCatching {
+                                    openStations.launch(arrayOf("audio/x-mpegurl", "audio/mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream"))
+                                }
+                            },
+                            enabled = true,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
 /** From no ceiling down to what a slow mobile connection carries without a pause. */
 private val SERVER_QUALITY_STEPS: List<Int?> = listOf(null, 320, 192, 128, 96)
-
-/** A row that only opens somewhere. It has no value to show, so it shows none. */
-@Composable
-private fun LinkRow(label: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextMMD(text = label, style = MaterialTheme.typography.titleSmall)
-    }
-}
 
 @Composable
 internal fun SwitchRow(
@@ -641,7 +659,7 @@ internal fun SwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            TextMMD(text = label, style = MaterialTheme.typography.titleSmall)
+            TextMMD(text = label, style = MaterialTheme.typography.bodyLarge)
             if (note != null) TextMMD(text = note, style = MaterialTheme.typography.bodySmall)
         }
         Spacer(Modifier.width(16.dp))
@@ -666,7 +684,7 @@ internal fun ValueRow(
             )
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        TextMMD(text = label, style = MaterialTheme.typography.titleSmall)
+        TextMMD(text = label, style = MaterialTheme.typography.bodyLarge)
         TextMMD(text = value, style = MaterialTheme.typography.labelSmall)
     }
 }
@@ -700,7 +718,7 @@ internal fun ArmedRow(
     ) {
         TextMMD(
             text = if (armed) armedLabel else label,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.bodyLarge,
             fontWeight = if (armed) FontWeight.Bold else FontWeight.Normal,
         )
     }

@@ -40,6 +40,7 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import com.wanderwildwood.jimeikin.ui.AlbumUiModel
 import com.wanderwildwood.jimeikin.ui.Icons
 import com.wanderwildwood.jimeikin.ui.LocalTopBarActions
+import com.wanderwildwood.jimeikin.ui.SettingsBar
 import com.wanderwildwood.jimeikin.ui.PlaylistUiModel
 import com.mudita.mmd.components.buttons.ButtonMMD
 import com.mudita.mmd.components.buttons.OutlinedButtonMMD
@@ -120,7 +121,13 @@ fun CalmMusicTopAppBar(
                 }
 
                 canNavigateBack && currentDestination?.route !in navRoutes -> {
-                    IconButton(onClick = onBackClick) {
+                    IconButton(
+                        // Within Settings' pages the arrow goes back to the first one.
+                        onClick = {
+                            val within = SettingsBar.back.takeIf { currentDestination?.route == Screen.Settings.route }
+                            if (within != null) within() else onBackClick()
+                        },
+                    ) {
                         Icon(
                             imageVector = Icons.Back,
                             contentDescription = stringResource(R.string.main_cd_back),
@@ -332,7 +339,8 @@ private fun CalmMusicTopAppBarActions(
     // About is not a setting, but it is what a stranger looks for before trusting an app, and
     // Settings is where they go looking. The other apps here put the i in the same corner of
     // the same screen.
-    if (currentDestination?.route == Screen.Settings.route) {
+    // Only on the first page: a page within has a longer title and needs the room.
+    if (currentDestination?.route == Screen.Settings.route && SettingsBar.page == null) {
         IconButton(onClick = onShowAboutClick) {
             Icon(
                 imageVector = Icons.Info,

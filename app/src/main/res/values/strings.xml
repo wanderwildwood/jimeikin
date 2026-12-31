@@ -748,7 +748,7 @@
     <string name="library_sort_song_count">Number of songs</string>
     <!-- What came into the library most recently, first -->
     <string name="library_sort_added">Last added</string>
-    <string name="library_songs_shuffle">Shuffle songs</string>
+    <string name="library_songs_shuffle">Shuffle all</string>
 
     <!-- Album page -->
     <string name="library_album_loading">Loading album...</string>
@@ -1002,4 +1002,23 @@
     <string name="collection_added">Added \"%1$s\" to \"%2$s\"</string>
     <!-- %1$s playlists, %2$s collections, %3$s stations, each with its count -->
     <string name="restore_done_with_collections">Restored. %1$s, %2$s and %3$s.</string>
+
+    <!-- Settings' first page and the pages behind it -->
+    <string name="settings_page_folders">Folders</string>
+    <string name="settings_folder_unreadable_row">A folder can\'t be read</string>
+    <plurals name="settings_folders_count">
+        <item quantity="one">%1$d folder</item>
+        <item quantity="other">%1$d folders</item>
+    </plurals>
+    <string name="settings_page_playback">Playback and list</string>
+    <string name="settings_page_playback_title">Playback</string>
+    <string name="settings_page_backup">Backup</string>
+    <string name="settings_download_list">Download list</string>
+    <!-- The order a library list is in, on the row under its title -->
+    <string name="library_order_title">By title</string>
+    <string name="library_order_name">By name</string>
+    <string name="library_order_artist">By artist</string>
+    <string name="library_order_year">By year</string>
+    <string name="library_order_song_count">By number of songs</string>
+    <string name="library_order_added">Last added</string>
 </resources>

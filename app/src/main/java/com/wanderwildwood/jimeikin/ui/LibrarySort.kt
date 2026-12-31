@@ -27,12 +27,16 @@ import com.mudita.mmd.components.text.TextMMD
 import com.wanderwildwood.jimeikin.R
 
 /** The orders the Songs, Albums and Artists pages can be in; each page offers its own few. */
-enum class LibrarySort(@StringRes val label: Int) {
-    NAME(R.string.library_sort_name),
-    ARTIST(R.string.library_sort_artist),
-    YEAR(R.string.library_sort_year),
-    SONG_COUNT(R.string.library_sort_song_count),
-    ADDED(R.string.library_sort_added),
+enum class LibrarySort(
+    @StringRes val label: Int,
+    /** The order said as it stands, on the row under a title. */
+    @StringRes val orderLabel: Int,
+) {
+    NAME(R.string.library_sort_name, R.string.library_order_title),
+    ARTIST(R.string.library_sort_artist, R.string.library_order_artist),
+    YEAR(R.string.library_sort_year, R.string.library_order_year),
+    SONG_COUNT(R.string.library_sort_song_count, R.string.library_order_song_count),
+    ADDED(R.string.library_sort_added, R.string.library_order_added),
     ;
 
     companion object {
@@ -88,8 +92,13 @@ fun SortButton(offered: List<LibrarySort>, sort: LibrarySort, onSort: (LibrarySo
     IconButton(onClick = { open = true }) {
         Icon(imageVector = Icons.Sort, contentDescription = stringResource(R.string.library_sort_title))
     }
-    if (!open) return
-    EInkDialog(onDismiss = { open = false }) {
+    if (open) SortDialog(offered, sort, onSort, onDismiss = { open = false })
+}
+
+/** The choice of orders, from the top bar or from the row under a title. */
+@Composable
+internal fun SortDialog(offered: List<LibrarySort>, sort: LibrarySort, onSort: (LibrarySort) -> Unit, onDismiss: () -> Unit) {
+    EInkDialog(onDismiss = onDismiss) {
         TextMMD(
             text = stringResource(R.string.library_sort_title),
             style = MaterialTheme.typography.bodyLarge,
@@ -101,7 +110,7 @@ fun SortButton(offered: List<LibrarySort>, sort: LibrarySort, onSort: (LibrarySo
                 modifier = Modifier
                     .fillMaxWidth()
                     .selectable(selected = by == sort, role = Role.RadioButton) {
-                        open = false
+                        onDismiss()
                         onSort(by)
                     }
                     .padding(vertical = 8.dp),

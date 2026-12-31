@@ -681,7 +681,7 @@
     <string name="library_songs_error">Die Titel konnten nicht gelesen werden</string>
     <string name="library_songs_empty_title">Noch keine Titel</string>
     <!-- Screen-reader label for the shuffle button -->
-    <string name="library_songs_shuffle">Titel mischen</string>
+    <string name="library_songs_shuffle">Alle mischen</string>
 
     <!-- Album page -->
     <string name="library_album_loading">Album wird geladen…</string>
@@ -918,4 +918,23 @@
     <string name="collection_added">„%1$s“ zu „%2$s“ hinzugefügt</string>
     <!-- %1$s playlists, %2$s collections, %3$s stations, each with its count -->
     <string name="restore_done_with_collections">Wiederhergestellt: %1$s, %2$s und %3$s.</string>
+
+    <!-- Settings' first page and the pages behind it -->
+    <string name="settings_page_folders">Ordner</string>
+    <string name="settings_folder_unreadable_row">Ein Ordner kann nicht gelesen werden</string>
+    <plurals name="settings_folders_count">
+        <item quantity="one">%1$d Ordner</item>
+        <item quantity="other">%1$d Ordner</item>
+    </plurals>
+    <string name="settings_page_playback">Wiedergabe und Liste</string>
+    <string name="settings_page_playback_title">Wiedergabe</string>
+    <string name="settings_page_backup">Sicherung</string>
+    <string name="settings_download_list">Liste der Downloads</string>
+    <!-- The order a library list is in, on the row under its title -->
+    <string name="library_order_title">Nach Titel</string>
+    <string name="library_order_name">Nach Name</string>
+    <string name="library_order_artist">Nach Interpret</string>
+    <string name="library_order_year">Nach Jahr</string>
+    <string name="library_order_song_count">Nach Anzahl der Titel</string>
+    <string name="library_order_added">Zuletzt hinzugefügt</string>
 </resources>

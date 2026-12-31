@@ -5,10 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.compositionLocalOf
@@ -84,114 +83,107 @@ fun SongsScreen(
     sort: LibrarySort = LibrarySort.NAME,
     onSort: (LibrarySort) -> Unit = {},
 ) {
-    Box(
+    Column(
         modifier = Modifier.fillMaxSize(),
     ) {
-        when {
-            isLoading -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    TextMMD(text = stringResource(R.string.library_songs_loading), modifier = Modifier.padding(horizontal = 16.dp), textAlign = TextAlign.Center)
+        if (!isLoading && errorMessage == null && songs.isNotEmpty()) {
+            SortShuffleRow(LibrarySort.forSongs, sort, onSort, onShuffleClick)
+        }
+        Box(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+        ) {
+            when {
+                isLoading -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TextMMD(text = stringResource(R.string.library_songs_loading), modifier = Modifier.padding(horizontal = 16.dp), textAlign = TextAlign.Center)
+                    }
                 }
-            }
 
-            // Only when there is nothing else to show. This error comes from the scan of
-            // the folders on the phone and from nowhere else, but this list holds the
-            // music server's songs too - so a card that failed to mount, or a folder
-            // whose permission did not survive an update, used to replace a working
-            // library of thousands with the words "could not be read". The failure is
-            // worth saying when it leaves the reader with nothing; it is not worth
-            // hiding everything they still have.
-            errorMessage != null && songs.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    TextMMD(text = stringResource(R.string.library_songs_error), modifier = Modifier.padding(horizontal = 16.dp), textAlign = TextAlign.Center)
+                // Only when there is nothing else to show. This error comes from the scan of
+                // the folders on the phone and from nowhere else, but this list holds the
+                // music server's songs too - so a card that failed to mount, or a folder
+                // whose permission did not survive an update, used to replace a working
+                // library of thousands with the words "could not be read". The failure is
+                // worth saying when it leaves the reader with nothing; it is not worth
+                // hiding everything they still have.
+                errorMessage != null && songs.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TextMMD(text = stringResource(R.string.library_songs_error), modifier = Modifier.padding(horizontal = 16.dp), textAlign = TextAlign.Center)
+                    }
                 }
-            }
 
-            songs.isEmpty() && isSyncInProgress -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    TextMMD(text = stringResource(R.string.library_sync_in_progress), modifier = Modifier.padding(horizontal = 16.dp), textAlign = TextAlign.Center)
+                songs.isEmpty() && isSyncInProgress -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TextMMD(text = stringResource(R.string.library_sync_in_progress), modifier = Modifier.padding(horizontal = 16.dp), textAlign = TextAlign.Center)
+                    }
                 }
-            }
 
-            songs.isEmpty() && emptyNote != null -> {
-                Box(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    TextMMD(text = emptyNote)
+                songs.isEmpty() && emptyNote != null -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TextMMD(text = emptyNote)
+                    }
                 }
-            }
 
-            songs.isEmpty() -> {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LibraryOnboardingEmptyState(
-                        title = stringResource(R.string.library_songs_empty_title),
-                        body = stringResource(R.string.library_nothing_added_yet),
-                        onOpenStreamingSettingsClick = onOpenStreamingSettingsClick,
-                        onOpenLocalSettingsClick = onOpenLocalSettingsClick,
-                        onOpenMusicServerClick = onOpenMusicServerClick,
-                    )
-                }
-            }
-
-            else -> {
-                PagedColumnMMD(
-                    startsOverOn = sort,
-                    onPullAtTop = onPullAtTop,
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        top = 16.dp,
-                        end = 16.dp,
-                        bottom = 0.dp,
-                    ),
-                ) {
-                    item(key = "menu-hint") { MenuHintLine() }
-                    items(
-                        items = songs,
-                        key = { it.id },
-                    ) { song ->
-                        val isLast = song.id == songs.lastOrNull()?.id
-                        SongItem(
-                            song = song,
-                            isCurrentlyPlaying = song.id == currentSongId,
-                            onClick = { onPlaySongClick(song) },
-                            onAddToPlaylist = { onAddToPlaylistClick(song) },
-                            onPlayNext = { onPlayNextClick(song) },
-                            onAddToQueue = { onAddToQueueClick(song) },
-                            onRemoveFromLibrary = { onRemoveFromLibraryClick(song) },
-                            onDelete = { onDeleteClick(song) },
-                            onKeepOnPhone = { onKeepOnPhoneClick(song) },
-                            isDownloaded = false,
-                            isInLibrary = true,
-                            showDivider = !isLast,
+                songs.isEmpty() -> {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LibraryOnboardingEmptyState(
+                            title = stringResource(R.string.library_songs_empty_title),
+                            body = stringResource(R.string.library_nothing_added_yet),
+                            onOpenStreamingSettingsClick = onOpenStreamingSettingsClick,
+                            onOpenLocalSettingsClick = onOpenLocalSettingsClick,
+                            onOpenMusicServerClick = onOpenMusicServerClick,
                         )
                     }
                 }
-            }
-        }
 
-        TopBarActions {
-            if (!isLoading && errorMessage == null && songs.isNotEmpty()) {
-                SortButton(LibrarySort.forSongs, sort, onSort)
-                IconButton(
-                    onClick = onShuffleClick,
-                ) {
-                    Icon(
-                        imageVector = Icons.Shuffle,
-                        contentDescription = stringResource(R.string.library_songs_shuffle),
-                    )
+                else -> {
+                    PagedColumnMMD(
+                        startsOverOn = sort,
+                        onPullAtTop = onPullAtTop,
+                        contentPadding = PaddingValues(
+                            start = 16.dp,
+                            top = 8.dp,
+                            end = 16.dp,
+                            bottom = 0.dp,
+                        ),
+                    ) {
+                        item(key = "menu-hint") { MenuHintLine() }
+                        items(
+                            items = songs,
+                            key = { it.id },
+                        ) { song ->
+                            val isLast = song.id == songs.lastOrNull()?.id
+                            SongItem(
+                                song = song,
+                                isCurrentlyPlaying = song.id == currentSongId,
+                                onClick = { onPlaySongClick(song) },
+                                onAddToPlaylist = { onAddToPlaylistClick(song) },
+                                onPlayNext = { onPlayNextClick(song) },
+                                onAddToQueue = { onAddToQueueClick(song) },
+                                onRemoveFromLibrary = { onRemoveFromLibraryClick(song) },
+                                onDelete = { onDeleteClick(song) },
+                                onKeepOnPhone = { onKeepOnPhoneClick(song) },
+                                isDownloaded = false,
+                                isInLibrary = true,
+                                showDivider = !isLast,
+                            )
+                        }
+                    }
                 }
             }
         }

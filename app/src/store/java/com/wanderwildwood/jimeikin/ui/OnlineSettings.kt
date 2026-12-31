@@ -11,6 +11,13 @@ internal fun LazyListScope.albumDetailsSwitch(onRescan: () -> Unit) = Unit
 @Composable
 internal fun onlineAccountConnected(): Boolean = false
 
+@Composable
+internal fun onlineSettingsTitle(): String? = null
+
+@Suppress("UNUSED_PARAMETER")
+@Composable
+internal fun onlineSettingsRow(connected: Boolean): Pair<String, String>? = null
+
 @Suppress("UnusedReceiverParameter", "UNUSED_PARAMETER")
 internal fun LazyListScope.onlineSection(connected: Boolean, onConnectClick: () -> Unit) = Unit
 

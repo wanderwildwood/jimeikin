@@ -32,11 +32,11 @@ as disc 2.
 
 An album opened from YouTube is shown whole, even where YouTube lists only some of it: its track
 list is looked up on musicbrainz.org by title and artist, and each missing song is looked for on
-YouTube once more. A song that cannot be played keeps its place, in gray. Settings → **Show whole
+YouTube once more. A song that cannot be played keeps its place, in gray. Settings → YouTube → **Show whole
 albums, looked up at MusicBrainz** turns this off.
 
 Albums with gaps in their tags (no album artist, no year, no track numbers) can be filled in
-from MusicBrainz: Settings → **Fill in album details from MusicBrainz**, off to begin with.
+from MusicBrainz: Settings → Folders → **Fill in album details from MusicBrainz**, off to begin with.
 Each such album's title and artist are looked up once on musicbrainz.org, about one album a
 second, and a release is taken only when most of the album's song titles are on it. What it
 finds fills the gaps in the app's library; a tag the file has always wins, and the files are
@@ -46,7 +46,7 @@ Any `.m3u` or `.m3u8` file inside a chosen folder becomes a playlist, in file or
 naming files that are not on the phone are skipped. Editing the file on a computer and
 scanning again rewrites that playlist rather than making a second one.
 
-Settings → **Folders as playlists** lists each folder with songs in it as a playlist too, in
+Settings → Folders → **Folders as playlists** lists each folder with songs in it as a playlist too, in
 file name order. It is off to begin with. A song added to a folder joins its playlist at the
 next scan. A folder's playlist can be renamed or put in another order, and one that is deleted
 stays away until the switch is turned off and on again. The files themselves are not touched.
@@ -130,7 +130,8 @@ its title and artist.
 
 ## Sorting
 
-The sort button on Songs, Albums and Artists puts each page in an order of its own: by name, by
+The sort button on Albums and Artists, and the order named under the title on Songs (**By title**),
+put each page in an order of its own: by name, by
 artist, by year, by number of songs, or **Last added**, newest first. Music that was there before
 this was added goes by its file's date, and a music server's songs by the date the server gives.
 
@@ -143,7 +144,7 @@ deleting a collection leaves its albums alone.
 
 ## Backup, sound and dark mode
 
-Settings → **Save a backup** writes the playlists you made here (each song's title, artist and
+Settings → Backup → **Save a backup** writes the playlists you made here (each song's title, artist and
 where it plays from), your collections of albums (each album's title and artist) and your kept
 radio stations to one file you choose, only when you ask.
 **Restore from a backup** reads such a file back, checks all of it first, and only then replaces
@@ -162,7 +163,7 @@ Songs from the music server and from YouTube go into one queue and download one 
 the order asked for. While anything is downloading, a line along the bottom of every screen
 says which song and how far along ("Downloading 4 of 12 · River Song · 40%"), and when the
 queue empties it says how it went for a few seconds. Pressing it opens Downloads, which is also
-the download icon at the top of the library and a row in Settings.
+the download icon at the top of the library and Downloads in Settings.
 
 Downloads lists what is waiting, what is underway, and what finished in the last week (up to a
 hundred), with the reason when one did not download. Each can be canceled while it waits or
@@ -232,7 +233,7 @@ change; pull the list down to do it now. Folders stay on the phone, since the se
 none. Navidrome lets only its admin add to that list; for anyone else the server's stations come
 to the phone and nothing goes back.
 
-Settings → **Save stations as .m3u** writes your favorites, folders included, as a station list
+Settings → Backup → **Save stations as .m3u** writes your favorites, folders included, as a station list
 any player reads (VLC, foobar2000 and the like). **Add stations from .m3u** reads one back,
 adding the stations not kept yet. The list is [Radio Browser](https://www.radio-browser.info)'s, a community
 directory, worth browsing rather than searching: by country and region, by language, or by
@@ -256,7 +257,7 @@ meditation or one piece before bed, and it stays that way until you press the bu
 
 The skip buttons on headphones, a Bluetooth speaker or the lock screen go through the same
 queue: next plays the next song, and previous starts the song again, or goes back one when
-pressed in its first three seconds. Settings can make them skip ahead 30 seconds and back 10
+pressed in its first three seconds. Settings → Playback and list can make them skip ahead 30 seconds and back 10
 instead.
 
 Play on headphones, in a car or in a navigation app works with Music Box closed: the last
@@ -273,7 +274,7 @@ Reader.
 
 ## On Glance's lock screen
 
-With [Glance](https://github.com/wanderwildwood/hitome) installed, and Settings → **Show what is
+With [Glance](https://github.com/wanderwildwood/hitome) installed, and Settings → Playback and list → **Show what is
 playing in Glance** turned on, the song playing or paused shows on its lock-screen panel as
 "Song — Artist", and nothing once playback stops. It is off to begin with, since the app's own
 strip on the lock screen, or the phone's own player, already shows the song.
@@ -336,7 +337,7 @@ It declares these permissions, and each is used:
 - Stay awake (`WAKE_LOCK`): so playback and downloads are not cut off when the screen is off.
 - Notifications (`POST_NOTIFICATIONS`): the player and download notifications.
 - Battery (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`): asks that the system be less likely to stop
-  playback, only when you tap Settings → Background playback. The row is there on a phone with
+  playback, only when you tap Settings → Playback and list → Background playback. The row is there on a phone with
   DuraSpeed, the background manager MuditaOS has; KompaktOS has none.
 - Music files (`READ_MEDIA_AUDIO`, and `READ_EXTERNAL_STORAGE` on Android 12 and older): asked
   for only when another app hands over a file by its path rather than sharing it, which is the

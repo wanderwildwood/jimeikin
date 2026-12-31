@@ -30,7 +30,7 @@
     <string name="settings_keep_playing_similar">Keep playing similar songs</string>
     <!-- Settings switch: songs downloaded before 2.18.2 are fetched again as AAC; off, only on Wi-Fi -->
     <!-- Note under that switch: why it is off to begin with -->
-    <!-- Settings: heading of the YouTube section, over Account, the two switches and the links row -->
+    <!-- Settings: the YouTube row on the first page, and the title of its page -->
     <string name="settings_youtube_heading" translatable="false">YouTube</string>
     <!-- Row title for the signed-in YouTube account, under the YouTube heading -->
     <string name="settings_youtube_account">Account</string>

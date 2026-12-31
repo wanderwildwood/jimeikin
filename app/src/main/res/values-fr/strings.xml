@@ -628,7 +628,7 @@
     <string name="library_songs_error">Impossible de lire les pistes</string>
     <string name="library_songs_empty_title">Pas encore de pistes</string>
     <!-- Screen-reader label for the shuffle button -->
-    <string name="library_songs_shuffle">Lecture aléatoire</string>
+    <string name="library_songs_shuffle">Tout mélanger</string>
     <!-- Album page -->
     <string name="library_album_loading">Chargement de l\'album...</string>
     <!-- Shown when the album's songs fail to load and the error carries no message of its own -->
@@ -804,4 +804,23 @@
     <string name="collection_added">\"%1$s\" ajouté à \"%2$s\"</string>
     <!-- %1$s playlists, %2$s collections, %3$s stations, each with its count -->
     <string name="restore_done_with_collections">Restauré : %1$s, %2$s et %3$s.</string>
+
+    <!-- Settings' first page and the pages behind it -->
+    <string name="settings_page_folders">Dossiers</string>
+    <string name="settings_folder_unreadable_row">Un dossier est illisible</string>
+    <plurals name="settings_folders_count">
+        <item quantity="one">%1$d dossier</item>
+        <item quantity="other">%1$d dossiers</item>
+    </plurals>
+    <string name="settings_page_playback">Lecture et liste</string>
+    <string name="settings_page_playback_title">Lecture</string>
+    <string name="settings_page_backup">Sauvegarde</string>
+    <string name="settings_download_list">Liste des téléchargements</string>
+    <!-- The order a library list is in, on the row under its title -->
+    <string name="library_order_title">Par titre</string>
+    <string name="library_order_name">Par nom</string>
+    <string name="library_order_artist">Par artiste</string>
+    <string name="library_order_year">Par année</string>
+    <string name="library_order_song_count">Par nombre de titres</string>
+    <string name="library_order_added">Derniers ajouts</string>
 </resources>

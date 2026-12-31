@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.mudita.mmd.components.text.TextMMD
 import com.wanderwildwood.jimeikin.R
@@ -25,13 +26,13 @@ import com.wanderwildwood.jimeikin.data.RadioStationEntity
 
 /** A way in from the Radio tab: its name and a chevron, and a quiet line only where one is needed. */
 @Composable
-internal fun DoorRow(title: String, onClick: () -> Unit, note: String? = null) {
+internal fun DoorRow(title: String, onClick: () -> Unit, note: String? = null, pad: Dp = 10.dp) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp)
-            .padding(vertical = 10.dp),
+            .padding(vertical = pad),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

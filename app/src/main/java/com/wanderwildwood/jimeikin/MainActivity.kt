@@ -116,6 +116,9 @@ import com.wanderwildwood.jimeikin.data.TagEditor
 import com.wanderwildwood.jimeikin.data.FolderReach
 import com.wanderwildwood.jimeikin.data.MusicFolderSongs
 import com.wanderwildwood.jimeikin.ui.LibrarySort
+import com.wanderwildwood.jimeikin.ui.SettingsBar
+import com.wanderwildwood.jimeikin.ui.SettingsPage
+import com.wanderwildwood.jimeikin.ui.settingsBarTitle
 import com.wanderwildwood.jimeikin.ui.LocalTopBarActions
 import com.wanderwildwood.jimeikin.ui.TopBarActionsSlot
 import com.wanderwildwood.jimeikin.ui.Icons
@@ -1867,6 +1870,7 @@ fun CalmMusic(
     }
 
     val openStreamingSettings: () -> Unit = {
+        SettingsBar.requested = SettingsPage.ONLINE
         navController.navigate(Screen.Settings.route) {
             popUpTo(navController.graph.startDestinationId) { saveState = true }
             launchSingleTop = true
@@ -1875,6 +1879,7 @@ fun CalmMusic(
     }
 
     val openLocalSettings: () -> Unit = {
+        SettingsBar.requested = SettingsPage.FOLDERS
         navController.navigate(Screen.Settings.route) {
             popUpTo(navController.graph.startDestinationId) { saveState = true }
             launchSingleTop = true
@@ -3856,7 +3861,7 @@ fun getAppBarTitle(currentDestination: NavDestination?, isEditingPlaylist: Boole
         currentDestination?.route == Screen.Search.route -> stringResource(R.string.main_title_search)
         currentDestination?.route == Screen.Radio.route -> stringResource(R.string.main_title_radio)
         currentDestination?.route == Screen.Downloads.route -> stringResource(R.string.main_title_downloads)
-        currentDestination?.route == Screen.Settings.route -> stringResource(R.string.main_title_settings)
+        currentDestination?.route == Screen.Settings.route -> settingsBarTitle()
         currentDestination?.route == Screen.MusicServer.route -> stringResource(R.string.main_title_music_server)
         currentDestination?.route == Screen.Sound.route -> stringResource(R.string.main_title_sound)
         currentDestination?.route == Screen.OnlineSignIn.route -> stringResource(R.string.main_title_online_sign_in)
