@@ -27,8 +27,8 @@ android {
         applicationId = "com.wanderwildwood.jimeikin"
         minSdk = 28
         targetSdk = 36
-        versionCode = 142
-        versionName = "2.18.68"
+        versionCode = 143
+        versionName = "2.18.69"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -54,8 +54,8 @@ android {
         create("store") {
             dimension = "edition"
             applicationIdSuffix = ".k"
-            versionCode = 8
-            versionName = "1.0.7"
+            versionCode = 9
+            versionName = "1.0.8"
             buildConfigField("String", "DOWNLOAD_FOLDER", "\"Music Box K\"")
         }
     }
